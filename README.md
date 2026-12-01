@@ -2,7 +2,7 @@
 
 An end-to-end GitHub analytics pipeline with a conversational AI analyst.
 
-## Current milestone: local collection
+## Collection and cloud loading
 
 Configured sources: pandas-dev/pandas, pola-rs/polars, and dask/dask.
 Collects repository metadata, issues updated within a chosen window, and milestones.
@@ -48,8 +48,7 @@ A partial run completes the requested demo but is not a complete extraction.
 The cutoff uses issue **updated_at**, not created_at. This is a recent-updates collection,
 not the complete repository backlog. Do not calculate total backlog from these files.
 Milestones are fetched independently with state=all; a demo cap also applies to them.
-Repeated runs intentionally preserve source history; future warehouse loads must merge by
-GitHub issue ID. Automatic checkpoints, warehouse deduplication, and full backlog bootstrap
+Repeated runs intentionally preserve source history; warehouse loads merge observations by run ID, repository, and GitHub entity ID. Automatic checkpoints, warehouse deduplication, and full backlog bootstrap
 are not implemented yet. No data or credentials are committed.
 
 The client follows pagination, retries transient server/network failures, and stops on
@@ -60,7 +59,8 @@ HTTP 403/429 with retry/reset guidance rather than retrying before the limit res
 GitHub API -> Python ingestion -> Cloud Storage -> BigQuery raw -> dbt curated,
 SCD2 snapshots and star schema -> read-only agent tools -> chat interface.
 Terraform will provision cloud infrastructure; orchestration will run ingestion before dbt.
-Cloud deployment, dbt, scheduling, and AI are future milestones.
+The landing infrastructure is deployed. dbt, cloud execution, scheduling, and AI are
+future milestones.
 
 ## API references
 
@@ -128,8 +128,8 @@ it or run a second independent state against the same resources. Remote state an
 cloud execution will be added in later milestones.
 
 Tables retain raw entity payloads as JSON with collection metadata; see
-[the warehouse contract](docs/data_model.md). The collector is still local-only;
-cloud upload and idempotent warehouse loading are the next implementation milestone.
+[the warehouse contract](docs/data_model.md). Collection runs locally; the separate cloud loader uploads validated runs and merges
+their observations into BigQuery (see below).
 
 Storage and BigQuery usage can incur charges. This milestone creates no always-running
 compute. It does not configure a billing budget or spending cap.
@@ -138,3 +138,50 @@ For teardown, first set deletion_protection=false through a Terraform apply. The
 remove or export data intentionally before terraform destroy: the bucket refuses
 removal while nonempty and the dataset refuses removal while tables remain. Never
 commit state or manually remove it to bypass deletion protections.
+
+## Load a validated run into GCP
+
+From the project root in Bash with the venv activated:
+
+```bash
+python -m pip install -r requirements.txt
+python -m collect.cloud_load data/raw/20261201T132952Z_4ab6888a --dry-run
+python -m collect.cloud_load data/raw/20261201T132952Z_4ab6888a
+```
+
+The dry run validates and prepares rows locally without cloud requests. Actual loading
+uses ADC for your local account; the deployed ingestion service account is reserved for
+future Cloud Run execution. No key files are needed. Both the bucket and dataset must
+match the configured region, and destination schemas must match before upload starts.
+
+Only successful, uncapped, validated runs are accepted. Original files are uploaded to
+`runs/<run_id>/raw/`; warehouse envelopes are uploaded as NDJSON to
+`runs/<run_id>/load/`. Objects are created with generation preconditions and SHA-256
+metadata. Replays skip unchanged objects; differing content at the same path is rejected.
+Do not edit or rename a run after uploading it.
+
+BigQuery load jobs read NDJSON from Cloud Storage into short-lived staging tables.
+An insert-only MERGE preserves one observation per (run_id, repository, entity_id).
+A new run preserves a new observation, even if the source entity did not change.
+Staging tables are deleted after use and have a one-day expiry as a cleanup fallback.
+Runtime staging tables are transient job artifacts; durable resources remain in Terraform.
+Queries have a 100 MB maximum-bytes-billed guard per query; this is not a project budget.
+
+The command checks row counts and unique keys for the run after each merge and prints
+newly inserted row counts. Rerun the same command: expected insertion counts are zero.
+Execution is sequential; simultaneous loads of the same run are not supported.
+The three merges are not a cross-table transaction: if a load fails, rerun the same
+unchanged run to complete it. Downstream orchestration must wait for whole-command success.
+Cloud Storage operations, stored data, and BigQuery queries may incur usage charges.
+
+Current limitations remain: no automatic checkpoints or full-backlog bootstrap, no dbt
+models, and no cloud scheduling yet. The local collector still runs separately from loading.
+
+### Verified cloud load
+
+On 2026-12-01, run `20261201T132952Z_4ab6888a` loaded 3 repository observations,
+1,127 issue observations, and 158 milestone observations into the Paris raw dataset.
+Cloud Storage received 64 source files plus 3 NDJSON load files. A second sequential
+execution skipped all 67 unchanged objects and inserted zero additional rows into
+all three tables. Warehouse row counts and unique observation keys matched the local
+input after both executions. The 12 local tests also passed. Raw data stays out of Git.

@@ -11,8 +11,8 @@ UTC run-start timestamp, not the date when a previously saved run is uploaded.
 ## Grain and replay behavior
 
 One observation per (run_id, repository, entity_id) within each entity table.
-BigQuery does not enforce this uniqueness. The upcoming loader must make replaying a
-run idempotent, for example through a staging table and MERGE on those three fields.
+BigQuery does not enforce this uniqueness. The cloud loader makes sequential replay of a run idempotent through staging tables
+and an insert-only MERGE on those three fields.
 The same entity in a different run is a new observation, preserving raw history.
 Latest-state curated models will deduplicate by entity ID and source update time.
 
