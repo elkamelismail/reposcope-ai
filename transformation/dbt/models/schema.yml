@@ -1,0 +1,325 @@
+version: 2
+models:
+- name: stg_repositories
+  description: stg repositories
+  columns:
+  - name: observation_id
+    data_tests:
+    - unique
+    - not_null
+  - name: run_id
+    data_tests:
+    - not_null
+  - name: collected_at
+    data_tests:
+    - not_null
+- name: stg_issues
+  description: stg issues
+  columns:
+  - name: observation_id
+    data_tests:
+    - unique
+    - not_null
+  - name: run_id
+    data_tests:
+    - not_null
+  - name: collected_at
+    data_tests:
+    - not_null
+- name: stg_milestones
+  description: stg milestones
+  columns:
+  - name: observation_id
+    data_tests:
+    - unique
+    - not_null
+  - name: run_id
+    data_tests:
+    - not_null
+  - name: collected_at
+    data_tests:
+    - not_null
+- name: repositories
+  description: repositories
+  columns:
+  - name: repository_id
+    data_tests:
+    - unique
+    - not_null
+  - name: full_name
+    data_tests:
+    - not_null
+  - name: stars
+    data_tests:
+    - not_null
+  - name: forks
+    data_tests:
+    - not_null
+  - name: is_archived
+    data_tests:
+    - not_null
+- name: milestones
+  description: milestones
+  columns:
+  - name: milestone_id
+    data_tests:
+    - unique
+    - not_null
+  - name: repository_full_name
+    data_tests:
+    - not_null
+  - name: title
+    data_tests:
+    - not_null
+  - name: state
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - open
+          - closed
+- name: issues
+  description: issues
+  columns:
+  - name: issue_id
+    data_tests:
+    - unique
+    - not_null
+  - name: repository_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('repositories')
+          field: repository_id
+  - name: author_id
+    data_tests:
+    - not_null
+  - name: milestone_id
+    data_tests:
+    - not_null
+  - name: issue_number
+    data_tests:
+    - not_null
+  - name: title
+    data_tests:
+    - not_null
+  - name: state
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - open
+          - closed
+  - name: comment_count
+    data_tests:
+    - not_null
+  - name: created_at
+    data_tests:
+    - not_null
+  - name: updated_at
+    data_tests:
+    - not_null
+- name: dim_repository
+  description: dim repository
+  columns:
+  - name: repository_id
+    data_tests:
+    - unique
+    - not_null
+  - name: full_name
+    data_tests:
+    - not_null
+  - name: is_archived
+    data_tests:
+    - not_null
+- name: dim_author
+  description: dim author
+  columns:
+  - name: author_id
+    data_tests:
+    - unique
+    - not_null
+  - name: author_login
+    data_tests:
+    - not_null
+  - name: author_type
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - User
+          - Bot
+          - Organization
+          - Mannequin
+          - Unknown
+- name: dim_milestone
+  description: dim milestone
+  columns:
+  - name: milestone_id
+    data_tests:
+    - unique
+    - not_null
+  - name: title
+    data_tests:
+    - not_null
+  - name: state
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - open
+          - closed
+          - none
+- name: dim_date
+  description: dim date
+  columns:
+  - name: date_key
+    data_tests:
+    - unique
+    - not_null
+  - name: year
+    data_tests:
+    - not_null
+  - name: month
+    data_tests:
+    - not_null
+  - name: week_start
+    data_tests:
+    - not_null
+- name: fct_issues
+  description: One issue in its latest observed state; closure date is nullable for
+    open issues.
+  columns:
+  - name: issue_id
+    data_tests:
+    - unique
+    - not_null
+  - name: repository_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_repository')
+          field: repository_id
+  - name: author_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_author')
+          field: author_id
+  - name: milestone_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_milestone')
+          field: milestone_id
+  - name: created_date_key
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_date')
+          field: date_key
+  - name: state
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - open
+          - closed
+  - name: comment_count
+    data_tests:
+    - not_null
+  - name: closed_date_key
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_date')
+          field: date_key
+- name: observed_status_summary
+  description: observed status summary
+  columns:
+  - name: repository_id
+    data_tests:
+    - unique
+    - not_null
+  - name: repository
+    data_tests:
+    - not_null
+  - name: observed_issues
+    data_tests:
+    - not_null
+- name: resolution_metrics
+  description: resolution metrics
+  columns:
+  - name: repository_id
+    data_tests:
+    - unique
+    - not_null
+  - name: repository
+    data_tests:
+    - not_null
+  - name: closed_issue_sample_size
+    data_tests:
+    - not_null
+- name: stale_issues
+  description: stale issues
+  columns:
+  - name: issue_id
+    data_tests:
+    - unique
+    - not_null
+  - name: repository
+    data_tests:
+    - not_null
+  - name: days_since_update
+    data_tests:
+    - not_null
+- name: weekly_activity
+  description: weekly activity
+  columns:
+  - name: activity_id
+    data_tests:
+    - unique
+    - not_null
+  - name: repository_id
+    data_tests:
+    - not_null
+  - name: week_start
+    data_tests:
+    - not_null
+- name: observed_issue_changes
+  description: observed issue changes
+  columns:
+  - name: change_id
+    data_tests:
+    - unique
+    - not_null
+  - name: issue_id
+    data_tests:
+    - not_null
+  - name: change_observed_at
+    data_tests:
+    - not_null
+snapshots:
+- name: issues_snapshot
+  description: Status, title and milestone history starting at dbt observation time.
+  columns:
+  - name: dbt_scd_id
+    data_tests:
+    - unique
+    - not_null
+  - name: issue_id
+    data_tests:
+    - not_null
+  - name: dbt_valid_from
+    data_tests:
+    - not_null

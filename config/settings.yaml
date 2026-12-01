@@ -11,3 +11,12 @@ landing:
     repositories: repositories
     issues: issues
     milestones: milestones
+
+transformation:
+  service_account_id: reposcope-transformation
+  datasets:
+    staging: reposcope_staging
+    curated: reposcope_curated
+    marts: reposcope_marts
+    snapshots: reposcope_snapshots
+    analytics: reposcope_analytics

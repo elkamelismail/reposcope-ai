@@ -50,3 +50,9 @@ config/*.local.yml
 # OS files
 .DS_Store
 Thumbs.db
+
+# Generated dbt SQL, manifests, results and dependencies
+transformation/dbt/target/
+transformation/dbt/logs/
+transformation/dbt/dbt_packages/
+.user.yml

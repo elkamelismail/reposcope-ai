@@ -1,0 +1,23 @@
+version: 2
+sources:
+- name: github_raw
+  database: '{{ target.project }}'
+  schema: '{{ var(''raw_dataset'') }}'
+  description: Validated run observations. Coverage is recent updates, not the full
+    issue backlog.
+  config:
+    loaded_at_field: collected_at
+    freshness:
+      warn_after:
+        count: 24
+        period: hour
+      error_after:
+        count: 48
+        period: hour
+  tables:
+  - name: repositories
+    identifier: '{{ var(''raw_tables'')[''repositories''] }}'
+  - name: issues
+    identifier: '{{ var(''raw_tables'')[''issues''] }}'
+  - name: milestones
+    identifier: '{{ var(''raw_tables'')[''milestones''] }}'

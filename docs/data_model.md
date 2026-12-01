@@ -20,7 +20,7 @@ Only filtered issues enter the raw issues table; original response pages includi
 pull requests stay in object storage. Only successful, uncapped validated runs may
 be promoted to the warehouse. Empty issue or milestone lists are valid.
 
-## Planned dbt layer
+## Implemented dbt layer
 
 - dim_repository: repository attributes; key is the GitHub repository ID.
 - dim_author: issue author; include an unknown member for unavailable accounts.
@@ -28,9 +28,36 @@ be promoted to the warehouse. Empty issue or milestone lists are valid.
 - dim_milestone: milestone attributes; include a no-milestone member.
 - fct_issues: one row per issue, latest observed state and closure metrics.
 - issues_snapshot: SCD2 for observed state, title, and milestone changes.
-- fct_repository_daily: one repository per daily observation; total issue backlog
-  remains unavailable until a full issue bootstrap or accurate equivalent is added.
+A daily repository-backlog fact is deferred: total issue backlog remains unavailable
+until a full issue bootstrap or accurate equivalent is added.
 
 Recent-updates ingestion is not sufficient to compute total repository backlog.
 Source repository open_issues_count also includes pull requests, so it must not be
 presented as an issue-only backlog metric. Snapshot history starts with observation.
+
+## Star schema
+
+```mermaid
+erDiagram
+    dim_repository ||--o{ fct_issues : repository_id
+    dim_author ||--o{ fct_issues : author_id
+    dim_milestone ||--o{ fct_issues : milestone_id
+    dim_date ||--o{ fct_issues : created_date_key
+    dim_date o|--o{ fct_issues : closed_date_key
+```
+
+fct_issues has one row per issue in its latest observed state. Author and milestone
+foreign keys use -1 sentinel members when missing. Creation date is required; closure
+date and hours_to_close are null for open issues. All times use UTC. dim_date includes
+each day from the earliest collected issue creation through today (or the latest source
+update date if later). Dimensions reflect latest observed attributes, while the separate
+issue snapshot preserves the tracked issue history.
+
+Raw observations are immutable; curated models choose the newest source version,
+then collection timestamp and run ID as deterministic tie-breakers. State values and
+ranges are checked, not silently filtered to conceal bad input. JSON conversion failures
+become nulls through SAFE_CAST and required-field tests detect missing core values.
+
+The dbt dependency graph runs staging -> curated -> dimensions/fact and snapshot ->
+analytics. build runs models, snapshots, and tests; source freshness is a separate command
+that orchestration must run before build.

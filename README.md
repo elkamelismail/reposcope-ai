@@ -59,8 +59,8 @@ HTTP 403/429 with retry/reset guidance rather than retrying before the limit res
 GitHub API -> Python ingestion -> Cloud Storage -> BigQuery raw -> dbt curated,
 SCD2 snapshots and star schema -> read-only agent tools -> chat interface.
 Terraform will provision cloud infrastructure; orchestration will run ingestion before dbt.
-The landing infrastructure is deployed. dbt, cloud execution, scheduling, and AI are
-future milestones.
+The landing and transformation datasets are deployed, and dbt runs locally against
+BigQuery. Cloud execution, scheduling, and AI are future milestones.
 
 ## API references
 
@@ -174,8 +174,8 @@ The three merges are not a cross-table transaction: if a load fails, rerun the s
 unchanged run to complete it. Downstream orchestration must wait for whole-command success.
 Cloud Storage operations, stored data, and BigQuery queries may incur usage charges.
 
-Current limitations remain: no automatic checkpoints or full-backlog bootstrap, no dbt
-models, and no cloud scheduling yet. The local collector still runs separately from loading.
+Current limitations remain: no automatic checkpoints or full-backlog bootstrap,
+and no cloud scheduling yet. The local collector still runs separately from loading.
 
 ### Verified cloud load
 
@@ -185,3 +185,71 @@ Cloud Storage received 64 source files plus 3 NDJSON load files. A second sequen
 execution skipped all 67 unchanged objects and inserted zero additional rows into
 all three tables. Warehouse row counts and unique observation keys matched the local
 input after both executions. The 12 local tests also passed. Raw data stays out of Git.
+
+## dbt transformation layer
+
+Install the transformation dependency separately in the project venv. From the project
+root in Bash:
+
+```bash
+python -m pip install -r transformation/requirements.txt
+python scripts/run_dbt.py debug
+python scripts/run_dbt.py source freshness
+python scripts/run_dbt.py build
+```
+
+The Python runner reads project, region, raw table names, and output dataset names
+from config/settings.yaml, then invokes dbt through its Python API. profiles.yml has
+only environment references and uses ADC. No credentials are stored in the repository.
+Local dbt uses your ADC identity; the transformation service account is prepared for
+future Cloud Run execution and has raw read access, transformation dataset write access,
+and BigQuery job execution permissions. The dbt profile limits each query to 1 GB billed;
+this is a per-query guard, not a budget or cap on total project spending.
+
+| Dataset | Contents |
+| --- | --- |
+| reposcope_staging | Three views extracting typed values from raw JSON |
+| reposcope_curated | Latest repository, issue, and milestone tables |
+| reposcope_marts | Four dimensions and fct_issues |
+| reposcope_snapshots | issues_snapshot tracking status, title, and milestone changes |
+| reposcope_analytics | Five business-question views |
+
+Terraform provisions datasets and IAM. dbt manages model tables, views, and snapshot
+contents. Generated dbt targets, logs, manifests, compiled SQL, and downloaded packages
+are ignored by Git. Run one dbt process at a time for this shared dev target; the schema
+macro deliberately uses configured dataset names without per-user prefixes.
+
+### Analytical scope
+
+- observed_status_summary: latest open/closed mix within the collected sample.
+- resolution_metrics: exact median/average creation-to-closure hours for currently
+  closed issues, including sample size. Closure does not necessarily mean a bug fix.
+- weekly_activity: creation dates and latest closure dates for the collected issues;
+  not all-repository event counts or a complete history of reopenings.
+- stale_issues: observed open issues with no source update for 30 days. The recent-update
+  extraction misses older untouched issues, so this view can be empty or incomplete.
+- observed_issue_changes: transitions actually seen by dbt snapshots, starting at the
+  first snapshot execution. Empty initially; no historical changes are invented.
+
+SCD2 validity timestamps describe when dbt observed a version, not GitHub's exact
+change time. The snapshot checks state, title, and milestone_id; changes solely to
+comment counts do not create a new tracked version. Intermediate changes between
+builds, deleted issues, and changes before observation are not reconstructed.
+
+Tests cover unique/non-null model keys, foreign keys from the fact to every dimension,
+state/account-type enums, raw observation uniqueness, dates, numeric ranges, fact row
+preservation, and snapshot interval consistency. Source freshness warns after 24 hours
+and fails after 48 based on collected_at; this is table-level freshness, not proof that
+every repository was recently collected. Missing authors use -1; no milestone uses -1.
+A complete issue backlog and daily total-backlog fact remain future work.
+
+### Verified transformation run
+
+On 2026-12-01, Terraform deployed 5 transformation datasets and the dedicated service
+account permissions in Paris (13 additions). The final dbt build passed all 16 models,
+1 snapshot and 99 data tests, with no failures or skipped nodes. All 3 raw source
+freshness checks passed. fct_issues contained 1,127 rows, dim_author contained 700 members
+including the unknown sentinel, and issues_snapshot contained 1,127 active versions.
+A second snapshot execution against unchanged input created no additional versions.
+observed_issue_changes was empty, as expected before observing a tracked transition.
+The 12 Python tests and pip dependency checks passed; Terraform reported no drift.

@@ -1,0 +1,23 @@
+name: reposcope_ai
+version: '1.0.0'
+config-version: 2
+profile: reposcope_ai
+model-paths: [models]
+snapshot-paths: [snapshots]
+test-paths: [tests]
+macro-paths: [macros]
+clean-targets: [target, dbt_packages]
+models:
+  reposcope_ai:
+    staging:
+      +schema: "{{ var('datasets')['staging'] }}"
+      +materialized: view
+    curated:
+      +schema: "{{ var('datasets')['curated'] }}"
+      +materialized: table
+    marts:
+      +schema: "{{ var('datasets')['marts'] }}"
+      +materialized: table
+    analytics:
+      +schema: "{{ var('datasets')['analytics'] }}"
+      +materialized: view
