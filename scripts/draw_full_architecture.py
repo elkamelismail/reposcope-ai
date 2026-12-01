@@ -76,7 +76,7 @@ edge('M1650 1260H1705V950H1490V930','data',True)
 text(1685,1042,'Read-only queries',14,'#25846e',anchor='end')
 box(1750,1050,340,135,"Cloud Logging",["Cloud Run stdout / stderr","Composer / Airflow task logs","Managed platform logging","No custom log sink created"],"#7d8a99")
 edge('M1920 930V1050','infra');edge('M1590 885H1719V1117H1750','infra')
-box(1750,1210,340,185,"Project APIs",["Storage, BigQuery, IAM, Service Usage","Cloud Run, Artifact Registry, Build","Composer and Vertex AI","Earlier Workflows / Scheduler APIs","remain enabled; no old runtime","Full API list in resource inventory"],"#7d8a99")
+box(1750,1210,340,185,"Project APIs",["Storage, BigQuery, IAM, Service Usage","Cloud Run, Artifact Registry, Build","Composer and Vertex AI","Earlier Workflows / Scheduler APIs","remain enabled; no old runtime","Resource overview in README"],"#7d8a99")
 parts.append('<rect x="410" y="1425" width="1680" height="130" rx="17" fill="#f5f7fa" stroke="#ccd4de"/>')
 text(430,1453,'IAM | Five application service accounts | Workload credentials; no exported keys',19,'#526172',True)
 for x,name,a,b in [(430,'reposcope-build','Registry writer','Build-bucket object access'),(760,'reposcope-ingestion','Landing-bucket object access','Raw dataset editor + jobUser'),(1090,'reposcope-transformation','Raw reader; 5 dataset editors','BigQuery jobUser'),(1420,'reposcope-airflow','Composer worker; Run viewer','Invoker on both pipeline jobs'),(1750,'reposcope-analyst','Analytics/marts/snapshots reader','BigQuery jobUser + Vertex user')]:
