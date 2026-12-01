@@ -346,9 +346,11 @@ reuse message from the execution log.
 ### Artifact Registry repository
 
 The reposcope repository uses Docker format and is hosted in Paris (europe-west9).
-This overview shows the registry repository; opening it displays the container image list.
+The captures show the repository and its three images: analyst, ingestion and transformation.
 
 ![Artifact Registry overview showing the reposcope Docker repository in Paris](docs/screenshots/registry-repository.png)
+
+![Artifact Registry image list showing analyst, ingestion and transformation](docs/screenshots/registry-images.png)
 
 ### Cloud Storage landing files
 
@@ -383,20 +385,6 @@ in this capture. Dask's sample contains only one closed issue, so it offers litt
 for comparison.
 
 ![RepoScope AI answer comparing median closure times and sample sizes](docs/screenshots/ai-answer.png)
-
-<details>
-<summary>Optional additional screenshots</summary>
-
-Save any additional real captures in docs/screenshots/:
-
-| Filename | Where to open | What to capture |
-| --- | --- | --- |
-| registry-images.png | Artifact Registry > europe-west9 > reposcope | The ingestion, transformation and analyst image names; open an image's versions for an extra digest capture if needed |
-
-Use the actual run/date/count shown in the capture. Hide personal email/payment details,
-tokens, keys and unrelated browser tabs. Project and resource names may remain visible.
-
-</details>
 
 <details>
 <summary>SQL for the BigQuery and snapshot screenshots</summary>
