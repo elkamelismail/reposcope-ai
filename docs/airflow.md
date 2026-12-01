@@ -47,7 +47,7 @@ gcloud composer environments run reposcope-airflow --location=europe-west9 --pro
 gcloud composer environments run reposcope-airflow --location=europe-west9 --project=reposcope-ai-516413 dags list-runs -- -d reposcope_pipeline --output=json
 ```
 
-terraform output airflow_url prints the managed Airflow UI URL. Sign in with an account
+terraform -chdir=terraform output airflow_url prints the managed Airflow UI URL. Sign in with an account
 that has the appropriate GCP/Composer permissions. Do not publish UI credentials or keys.
 DAG pause/unpause and manual triggering are runtime Airflow state, not cloud infrastructure.
 
@@ -64,3 +64,23 @@ is lost with the environment. Check for any retained managed bucket data and sna
 before assuming every Composer-related storage charge has stopped. Retain Terraform state
 locally and never commit it. The raw landing bucket and warehouse data are not removed by
 this Airflow-only switch.
+
+## Verified migration
+
+On 2026-12-01, Composer 3 in Paris provisioned with the pinned default image
+composer-3-airflow-2.11.1-build.27. Airflow reported no DAG import errors. The DAG was
+unpaused after its metadata registration, and manual run migration_verify_20261201
+completed with state success. Task timestamps (UTC) confirmed the dependency:
+
+| Task | Start | End | State |
+| --- | --- | --- | --- |
+| collect_and_load | 15:22:07 | 15:23:29 | success |
+| freshness_and_dbt_build | 15:23:30 | 15:24:27 | success |
+
+The full DAG ran from 15:22:04 to 15:24:28 UTC. The old Cloud Scheduler job was paused
+before this test. Following success, its workflow, scheduler, dedicated identities and
+invocation bindings were retired through Terraform. API enablement records remain managed
+but no old orchestration runtime remains. The daily schedule is owned by Airflow.
+
+The Airflow-triggered dbt build passed all 116 nodes (16 models, 1 snapshot, 99 tests)
+with zero errors, warnings or skips. All 15 local Python tests passed after cutover.
