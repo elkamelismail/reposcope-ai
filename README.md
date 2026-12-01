@@ -1,112 +1,100 @@
 # RepoScope AI
 
-**Turn GitHub issue activity into tested analytics that you can explore through chat.**
+**Explore GitHub issue activity through a tested data pipeline and an AI analyst.**
 
-RepoScope AI is a data engineering capstone. It collects public GitHub data, preserves
-observations, builds a BigQuery warehouse with dbt, and lets an AI analyst answer questions
-using read-only queries and visible supporting results.
+RepoScope AI collects public data from [pandas](https://github.com/pandas-dev/pandas),
+[Polars](https://github.com/pola-rs/polars) and [Dask](https://github.com/dask/dask),
+builds an analytical warehouse in BigQuery, and answers questions through a Streamlit
+chat powered by Vertex AI.
 
-[Objective](#objective) | [Architecture](#architecture) | [Results](#verified-results) | [Run](#run-the-project) | [Data model](#data-model-and-ai-behavior) | [Screenshots](#execution-screenshots)
+[Overview](#overview) | [Architecture](#architecture) | [Results](#results) | [Quick start](#quick-start) | [Data model](#data-model) | [Screenshots](#screenshots) | [Project structure](#project-structure)
 
-## Objective
+## Overview
 
-Understand the issue activity of three Python data tools: [pandas](https://github.com/pandas-dev/pandas),
-[Polars](https://github.com/pola-rs/polars) and [Dask](https://github.com/dask/dask).
-The project answers questions such as:
+The project connects data engineering and AI in one workflow:
+
+1. **Collect** repository, issue and milestone data through the GitHub REST API.
+2. **Validate and preserve** each collection run in Cloud Storage, excluding pull requests
+   from issue analytics.
+3. **Load** observations into BigQuery with replay-safe loading for unchanged runs.
+4. **Transform and test** the data with dbt: typed views, curated tables, a star schema,
+   issue history and analytical views.
+5. **Schedule** the pipeline with Apache Airflow on Cloud Composer, daily at
+   **08:00 Europe/Paris**.
+6. **Explore** the warehouse through an AI analyst that uses read-only query tools and
+   returns supporting results, refresh timestamps and query IDs.
+
+Example questions:
 
 - How many observed issues are open or closed in each repository?
-- How long did currently closed sampled issues take to close?
+- What are the median closure times and sample sizes?
 - When were the sampled issues created and last closed?
-- Which observed open issues have had no update for 30 days?
-- Which status, title or milestone changes did our snapshots record?
+- Which state, title or milestone changes were recorded between observations?
 
-**Scope matters:** collection covers issues updated within the configured lookback
-(default: 30 days). It is an observed sample, not the complete repository backlog.
-Closure time is measured from issue creation to its latest closure; it does not prove a
-bug was fixed or measure overall maintainer performance.
-
-## What the project does
-
-1. **Collect:** fetch repositories, issues and milestones from GitHub; exclude pull requests
-   from issue analytics; validate identifiers, fields, counts and dates.
-2. **Preserve and load:** archive each run in Cloud Storage and merge observations into
-   BigQuery. Replaying an unchanged run does not insert duplicate observations.
-3. **Transform:** use dbt for typed staging views, latest-state curated tables, four
-   dimensions, an issue fact table, SCD2 history and five analytical views.
-4. **Schedule:** Airflow in Cloud Composer runs collection/loading before freshness checks
-   and dbt, daily at **08:00 Europe/Paris**.
-5. **Ask:** a private Streamlit app uses Vertex AI to select from five bounded query tools.
-   Answers include supporting rows, source refresh dates and query job IDs.
-
-Docker images are built by **Cloud Build**, stored in **Artifact Registry**, and run on
-**Cloud Run**. Terraform provisions the infrastructure and permissions. Regional storage
-and execution are in **Paris (europe-west9)**; Vertex inference uses the approved **global** endpoint.
+Collection covers issues updated within a configurable lookback, **30 days by default**.
+Metrics describe the collected sample. Closure time measures creation to latest closure;
+snapshot history records changes observed by the pipeline.
 
 ## Architecture
 
-### Pipeline and technologies
+![RepoScope AI pipeline and technology stack](docs/pipeline.png)
 
-![RepoScope AI pipeline](docs/pipeline.png)
+[Full-size pipeline](docs/pipeline.png) | [Vector version](docs/pipeline.svg)
 
-[Open full-size pipeline](docs/pipeline.png) | [Vector version](docs/pipeline.svg)
+Airflow runs ingestion first, waits for success, then starts freshness checks and dbt.
+The AI application reads the resulting analytical views. Storage and cloud runtimes use
+**Paris (europe-west9)**; Vertex AI inference uses the **global endpoint**.
 
-Green arrows show data and query traffic, purple dashed arrows show Airflow task ordering,
-and blue arrows show container builds and deployment. Cloud Build builds the three Docker
-images remotely; a local Docker daemon is not required. Terraform deploys them by immutable
-digest from Artifact Registry. GitHub Actions is configured for source checks; deployments
-are started manually through the build script and Terraform.
+| Technology | Role |
+| --- | --- |
+| Python 3.12 / GitHub REST API | Extraction, validation and cloud loading |
+| Cloud Storage | Raw archives and load-ready NDJSON files, organized by run |
+| BigQuery / SQL | Observation history and analytical warehouse |
+| dbt Core / dbt-bigquery | Models, SCD2 snapshots, freshness checks and data tests |
+| Apache Airflow / Cloud Composer | Scheduling and task dependencies |
+| Docker / Cloud Build | Remote builds of ingestion, transformation and analyst images |
+| Artifact Registry / Cloud Run | Container storage and execution |
+| Vertex AI / Gemini 3.5 Flash Lite | Tool selection and natural-language answers |
+| Streamlit | Chat interface and query evidence display |
+| Terraform / IAM | Infrastructure and separate workload identities |
+| Cloud Logging | Build, job and application logs |
+| Git / GitHub Actions | Version control and automated source checks |
 
 <details>
-<summary>Full architecture and cloud resources</summary>
+<summary>Full architecture and deployment flow</summary>
 
-![Full RepoScope AI architecture](docs/architecture-full.png)
+![Complete RepoScope AI deployment architecture](docs/architecture-full.png)
 
-[Open full-size architecture](docs/architecture-full.png) | [Vector version](docs/architecture-full.svg)
+[Full-size architecture](docs/architecture-full.png) | [Vector version](docs/architecture-full.svg)
 
-The deployment had **59 Terraform-managed resource instances** on 1 December 2026,
-including APIs, identities and individual permission bindings:
+Cloud Build packages an explicit set of source files, builds three Docker images and
+publishes them to Artifact Registry. Terraform deploys immutable image digests to the
+Cloud Run ingestion/transformation jobs, private analyst service and manual analyst-check
+job. Composer stores the Airflow DAG and shared settings in its managed bucket.
 
-| Component | What it contains or does |
-| --- | --- |
-| Cloud Storage | Private landing bucket for raw JSON/load NDJSON; build bucket for source archives and logs |
-| BigQuery | Six datasets and three durable raw tables; dbt owns the transformed objects |
-| Cloud Composer | Small Composer 3 environment hosting Airflow; its managed bucket holds the DAG and settings |
-| Cloud Run | Ingestion, transformation and manual analyst-check jobs; private analyst service |
-| Artifact Registry | reposcope repository with ingestion, transformation and analyst images |
-| Cloud Build | Remote Docker builds using an explicit source allowlist |
-| Vertex AI | Gemini 3.5 Flash Lite via the approved global inference endpoint |
-| IAM | Five application service accounts: build, ingestion, transformation, Airflow and analyst |
-| Authentication | Local Application Default Credentials; attached workload identities in GCP |
-| Cloud Logging | Build, runtime and Airflow/task logs; no custom log sink |
-| Terraform | Infrastructure, API enablement, permissions and DAG/config uploads |
-
-The analyst has read access to analytics, marts and snapshots, BigQuery job permission
-and Vertex access. It has no dataset write role. Airflow invokes the two pipeline jobs;
-ingestion and transformation use separate data permissions. The chat has no public
-allUsers invoker binding. Composer internals are Google-managed. Older Workflows and
-Scheduler APIs remain enabled, but their old workflow/scheduler runtimes were removed.
-
-Editable diagram sources are docs/pipeline.mmd and docs/architecture-full.mmd. Generate
-SVGs with scripts/draw_architecture.py and scripts/draw_full_architecture.py; re-export
-the matching PNGs after changes.
+Five service accounts separate build, ingestion, transformation, orchestration and analyst
+permissions. Local tools use Application Default Credentials; cloud runtimes use attached
+workload identities. The analyst has read access to its warehouse datasets and permission
+to invoke Vertex AI. The hosted chat requires IAM authentication.
 
 </details>
 
-## Verified results
+## Results
 
-The results below were verified on **1 December 2026**.
+The deployment and checks below were verified on **1 December 2026**.
 
-| Check | Result |
+| Check | Recorded result |
 | --- | --- |
-| End-to-end Airflow run | `final_verify_20261201` succeeded |
-| dbt build | 16 models, 1 snapshot and 99 tests passed |
-| Source freshness | Three raw sources passed |
-| Python tests | 21 passed after the cleanup review |
-| AI evaluation | Three live routing/grounding checks passed |
-| Cloud analyst identity | BigQuery and Vertex smoke test succeeded |
-| Private chat service | Authenticated health request 200; anonymous request 403 |
+| Airflow pipeline | final_verify_20261201 succeeded |
+| dbt build | 16 models, 1 snapshot and 99 data tests passed |
+| Source freshness | All three raw sources passed |
+| Python unit tests | 21 passed |
+| Live AI evaluation | Three tool-routing and evidence checks passed |
+| Cloud analyst smoke test | BigQuery and Vertex access succeeded |
+| Hosted authentication | Authenticated health request 200; anonymous request 403 |
 
-The warehouse contains **1,131 distinct observed issues** across the collected runs:
+The warehouse contained **1,131 distinct observed issues** with source refresh at
+**15:45 UTC on 1 December 2026**:
 
 | Repository | Observed issues | Open | Closed |
 | --- | ---: | ---: | ---: |
@@ -114,118 +102,77 @@ The warehouse contains **1,131 distinct observed issues** across the collected r
 | pola-rs/polars | 488 | 169 | 319 |
 | dask/dask | 26 | 25 | 1 |
 
-These are latest observed states, with source refresh at **15:45 UTC on 1 December 2026**.
-They describe our collected sample, not the repositories' complete backlogs.
+The screenshots below show the pipeline, warehouse, history and AI answer from this demo.
+These counts represent collected observations rather than complete repository backlogs.
 
-<details>
-<summary>Verification details and limits of the checks</summary>
+## Quick start
 
-- Airflow run final_verify_20261201 succeeded from 15:45:04 to 15:47:53 UTC on 1 December 2026.
-- Its dbt summary was PASS=116, WARN=0, ERROR=0, SKIP=0: 16 models, 1 snapshot and 99 tests.
-- The cleanup review passed 21 Python tests, dbt parse, pip check and three live AI evaluation cases.
-- Updated analyst deployment passed cloud smoke execution reposcope-analyst-check-phnrj;
-  the post-deployment Terraform plan reported no changes.
-- Build ID: 5095f2ad-e776-4b47-9956-97dd24efb0f3. Deployed digests are in config/images.yaml.
-- The issue counts above came from observed_status_summary at 16:13:43 UTC;
-  query ID: 2b488d2b-0ca1-4b6d-8af9-f17b43cd7f6e.
-- Hosted authentication was tested against the health endpoint. Chat/evidence rendering
-  was tested separately with Streamlit's application runner; the cloud smoke job checked
-  the deployed identity's BigQuery and Vertex access.
-- Live evaluations check tool routing and evidence presence, not every generated sentence.
-  Local evaluation output stays in ignored data/agent-evaluation.json.
-- GitHub Actions is configured; a successful remote workflow is not claimed before the
-  commits are pushed and the workflow runs. The execution screenshots are included below.
-
-These are dated execution results. Consolidating documentation does not represent a new
-pipeline run, and offline UI fixtures are not used as screenshot evidence.
-
-</details>
-
-## Run the project
-
-Requires **Python 3.12**, the **gcloud CLI**, and GCP access. Deployment also requires
-Terraform. Run commands from the repository root. Examples use Bash on Windows.
+Requires **Python 3.12**, the **gcloud CLI**, and access to a deployed RepoScope warehouse.
+The chat runs locally and queries the GCP project configured in config/settings.yaml.
 
 ```bash
+git clone https://github.com/elkamelismail/reposcope-ai.git
+cd reposcope-ai
 python -m venv .venv
+# Windows Git Bash:
 source .venv/Scripts/activate
+# Linux/macOS: source .venv/bin/activate
 python -m pip install -r requirements.txt -r agent/requirements.txt
 gcloud auth application-default login
 python -m streamlit run app/main.py
 ```
 
-Open http://localhost:8501 and ask: **"Compare median closure times and include sample sizes."**
-Expand the evidence to inspect rows, view names, query IDs and refresh dates.
+Open **http://localhost:8501** and ask:
 
-For the private deployed app, use an authenticated gcloud session:
+> Compare median closure times across the three repositories and include sample sizes.
 
-```bash
-gcloud run services proxy reposcope-analyst --region=europe-west9 --project=reposcope-ai-516413 --port=8080
-```
-
-Open http://localhost:8080. Direct unauthenticated access may return 403. Use the local
-Streamlit app if the proxy/browser combination cannot carry its WebSocket session.
+Expand the evidence panel to inspect returned rows, source refresh timestamps and query IDs.
+For your own deployment, configure your project and deploy the infrastructure as described below.
 
 <details>
-<summary>Collect, validate, load and run dbt</summary>
+<summary>Collect data, load the warehouse and run checks</summary>
 
-Optional: export GITHUB_TOKEN in your shell. .env.example is an empty template;
-.env files are not loaded automatically. Cloud collection currently uses the public
-GitHub API without a token.
+Run commands from the repository root with the virtual environment activated.
+Optional authenticated collection uses GITHUB_TOKEN exported in your shell;
+.env.example provides the variable name, and .env files are not loaded automatically.
 
 ```bash
 python -m collect.main --days 30
-# Use the actual successful run folder printed above:
+# Set this to the successful run folder printed by collection:
 RUN_DIR="data/raw/<your-successful-run-folder>"
 python -m collect.validate "$RUN_DIR"
 python -m collect.cloud_load "$RUN_DIR" --dry-run
 python -m collect.cloud_load "$RUN_DIR"
 
 python -m pip install -r transformation/requirements.txt
-python scripts/run_dbt.py debug
 python scripts/run_dbt.py source freshness
 python scripts/run_dbt.py build
 python -m unittest discover -s tests -v
-# Makes live BigQuery/Vertex calls:
+# Live BigQuery and Vertex evaluation:
 python scripts/evaluate_agent.py
 ```
 
-For a small local collection, add --repo pandas-dev/pandas --days 7 --max-pages 2.
-The page cap marks the run partial; only successful, uncapped, validated runs can load.
-Validation checks fields, identifiers, counts, dates and milestone relationships.
-Missing authors are warnings; absent milestones and empty entity lists are valid.
+Only successful, uncapped, validated runs load into the warehouse. Each run preserves
+original API responses, filtered issues, metadata and a manifest. Cloud Storage separates
+runs/<run_id>/raw/ archives from runs/<run_id>/load/ files.
 
-Each run stores original API responses, filtered issues, metadata and a manifest.
-Cloud archives use runs/<run_id>/raw/ and runs/<run_id>/load/. Create-only uploads and
-SHA-256 metadata reject conflicting content. Keep uploaded runs unchanged.
-
-Raw rows use run_id, repository, entity_id, collected_at, source_updated_at and the
-original JSON payload. collected_at is the UTC collection start, not upload time.
-The loader uses temporary staging tables and insert-only MERGE on
-(run_id, repository, entity_id). Replaying the same unchanged run inserts no duplicates;
-a different run intentionally preserves a new observation. Sequential merges are not
-a cross-table transaction. If a local load fails, rerun the same unchanged run.
-Temporary tables are cleaned up, with a one-day expiry fallback.
+Raw observations are keyed by (run_id, repository, entity_id). Temporary staging tables
+and an insert-only MERGE prevent duplicate inserts when replaying the same unchanged run.
+A different run preserves a new observation. Keep uploaded run contents unchanged;
+if a local load fails, rerun that saved run. Run warehouse builds sequentially.
 
 </details>
 
 <details>
 <summary>Deploy or update the GCP infrastructure</summary>
 
-Configuration belongs in:
+Deployment requires Terraform and a billing-enabled GCP project. Set your project ID,
+locations and globally unique bucket names in config/settings.yaml. Configure sources in
+config/repositories.yaml. The build script generates immutable references in config/images.yaml;
+rebuild these images for your own project.
 
-| File | Purpose |
-| --- | --- |
-| config/settings.yaml | Project, locations, resource names, runtime switches, schedule and model |
-| config/repositories.yaml | Source repository allowlist |
-| config/images.yaml | Immutable image digests generated by the build script |
-
-For another project, change the project ID and globally unique bucket names, then rebuild
-images. Committed digests belong to the current project. Keep the provider lock file in Git;
-keep Terraform state locally while resources exist.
-
-For a **fresh deployment only**, set orchestration.enabled=false, airflow.enabled=false
-and agent.enabled=false before bootstrapping. On an existing deployment, disabling these
+For a **fresh deployment**, set orchestration.enabled=false, airflow.enabled=false and
+agent.enabled=false before bootstrapping. On an existing deployment, disabling these
 switches plans removal of the corresponding runtimes.
 
 ```bash
@@ -238,115 +185,106 @@ terraform -chdir=terraform plan -out=runtime.tfplan
 terraform -chdir=terraform apply runtime.tfplan
 ```
 
-For an existing deployment, rebuild affected images, review the plan and apply:
+Update an existing deployment by rebuilding the affected images and applying a reviewed plan:
 
 ```bash
 python scripts/build_images.py
-# Or rebuild just the AI app:
-# python scripts/build_images.py --analyst-only
+# For analyst changes only: python scripts/build_images.py --analyst-only
 terraform -chdir=terraform plan -out=update.tfplan
 terraform -chdir=terraform apply update.tfplan
 ```
 
-The builder uploads an explicit source allowlist, excluding local data, credentials,
-Git metadata, state and environments. Shared settings are baked into images; changing
-runtime source/settings requires rebuilding the affected image and applying its digest.
-Terraform uploads DAG/settings files directly into the Composer bucket.
+Shared settings are copied into images, so runtime source/configuration changes require
+rebuilding the affected image. Terraform manages DAG/settings uploads directly.
+Cloud Build performs Docker builds remotely; a local Docker daemon is not required.
+Keep Terraform state locally while its resources exist.
 
 </details>
 
 <details>
-<summary>Operate Airflow and check the deployed analyst</summary>
+<summary>Access Airflow and the hosted analyst</summary>
 
-Airflow runs daily at 08:00 Europe/Paris, with daylight-saving adjustment, catchup disabled
-and one active run/task. collect_and_load waits for ingestion; freshness_and_dbt_build
-runs only after success. Tasks have no automatic retries, a 20-minute execution limit
-and a 40-minute DAG limit. A new DAG starts paused for inspection.
+The DAG uses one active run/task, waits for each Cloud Run job and starts transformation
+after successful ingestion. A new DAG starts paused for inspection.
 
 ```bash
 terraform -chdir=terraform output airflow_url
 gcloud composer environments run reposcope-airflow --location=europe-west9 --project=reposcope-ai-516413 dags list-import-errors -- --output=json
 gcloud composer environments run reposcope-airflow --location=europe-west9 --project=reposcope-ai-516413 dags unpause -- reposcope_pipeline
 gcloud composer environments run reposcope-airflow --location=europe-west9 --project=reposcope-ai-516413 dags trigger -- reposcope_pipeline
-gcloud composer environments run reposcope-airflow --location=europe-west9 --project=reposcope-ai-516413 dags list-runs -- -d reposcope_pipeline --output=json
+```
+
+Use your authenticated gcloud session to access the private deployed chat:
+
+```bash
+gcloud run services proxy reposcope-analyst --region=europe-west9 --project=reposcope-ai-516413 --port=8080
+```
+
+Open http://localhost:8080. The local Streamlit command is also available.
+Run the deployed analyst's BigQuery/Vertex smoke check with:
+
+```bash
 gcloud run jobs execute reposcope-analyst-check --region=europe-west9 --project=reposcope-ai-516413 --wait
 ```
 
-Wait for a new DAG to register and inspect import errors before unpausing it. The analyst
-check is a manual smoke job with no recurring schedule. Avoid overlapping local/manual
-warehouse builds with the scheduled DAG.
+Replace project/resource names when using your own deployment.
 
 </details>
 
-## Data model and AI behavior
+## Data model
 
 | BigQuery dataset | Contents |
 | --- | --- |
 | reposcope_raw | Repository, issue and milestone observation envelopes |
 | reposcope_staging | Three typed views extracting raw JSON fields |
 | reposcope_curated | Three latest-observed-state tables |
-| reposcope_marts | dim_repository, dim_author, dim_milestone, dim_date, fct_issues |
-| reposcope_snapshots | issues_snapshot tracking observed state/title/milestone changes |
+| reposcope_marts | dim_repository, dim_author, dim_milestone, dim_date and fct_issues |
+| reposcope_snapshots | SCD2 history of observed issue state, title and milestone changes |
 | reposcope_analytics | Five analytical views used by the AI tools |
 
-The issue fact has one row per issue in its latest observed state. Missing authors and
-milestones use -1 sentinel members; open issues have null closure date/time-to-close.
-Creation and closure dates join to dim_date. Times are UTC. Curated models choose source
-update time, then collection time and run ID as tie-breakers. SAFE_CAST failures become
-nulls and required-field tests detect missing core values. BigQuery does not enforce
-raw uniqueness; the loader and dbt tests check it.
+The issue fact contains one row per issue in its latest observed state. Missing authors
+and milestones use sentinel dimension members. Creation and closure dates join to dim_date;
+open issues have null closure date and time-to-close. Timestamps use UTC.
 
-| Analytical view / AI tool | Question it answers |
-| --- | --- |
-| observed_status_summary / get_repository_status | Latest observed open/closed mix |
-| resolution_metrics / get_resolution_metrics | Median/average closure hours, with sample sizes |
-| weekly_activity / get_weekly_activity | Creation and latest closure dates of sampled issues |
-| stale_issues / list_stale_issues | Observed open issues without an update for 30 days |
-| observed_issue_changes / get_observed_changes | Snapshot-recorded state, title or milestone transitions |
+| Analytical view | AI tool | Purpose |
+| --- | --- | --- |
+| observed_status_summary | get_repository_status | Latest observed open/closed counts |
+| resolution_metrics | get_resolution_metrics | Median/average closure hours and sample sizes |
+| weekly_activity | get_weekly_activity | Sampled issue creation and latest closure dates |
+| stale_issues | list_stale_issues | Observed open issues with no update for 30 days |
+| observed_issue_changes | get_observed_changes | Snapshot-recorded issue transitions |
 
-The agent selects from these five tools; it cannot submit arbitrary SQL. Tools reject
-unknown repositories/arguments, return at most 100 rows and use parameterized SELECTs.
-Every attempted tool call counts toward a six-call limit. Only bounded results are sent
-to the model. Issue titles are treated as untrusted data; inspect evidence before relying
-on generated conclusions.
+The agent uses these five parameterized, read-only tools, with up to 100 rows per tool
+and six attempted calls per question. Supporting results include view names, query IDs
+and refresh timestamps. Stale-issue results reflect the recent-update collection scope.
 
-The 99 dbt data tests cover keys, relationships, enums, dates/ranges, raw uniqueness,
-fact row preservation and snapshot intervals. Three source freshness checks warn after
-24 hours and fail after 48 based on collected_at. Freshness is table-level and does not
-prove every repository was collected recently. The transformation job runs freshness
-before dbt build; source freshness is a separate dbt command.
+The 99 dbt data tests cover keys, relationships, valid states, dates, raw uniqueness,
+fact row preservation and snapshot intervals. Three source freshness checks run before
+dbt build, warning after 24 hours and failing after 48 based on collection timestamps.
 
-## Execution screenshots
+## Screenshots
 
-The following captures document the project on **1 December 2026**.
+Execution and result captures from **1 December 2026**.
 
 ### Airflow orchestration
 
-The DAG overview shows two successful runs, with both collect_and_load and
-freshness_and_dbt_build green. The latest displayed run started at 15:45:04 UTC.
+Two successful runs, with collection/loading followed by freshness checks and dbt.
 
 ![Airflow DAG overview with two successful runs and both tasks green](docs/screenshots/airflow-run.png)
 
-### dbt source freshness
+### dbt validation
 
-All three raw sources passed their freshness checks in this local execution.
+All three raw sources passed freshness checks. The build report records
+**PASS=116, WARN=0, ERROR=0, SKIP=0**, including 99 passing data tests.
+The [plain-text report](docs/screenshots/dbt-build.txt) was exported from saved dbt artifacts.
 
 ![dbt freshness results showing PASS for issues, milestones and repositories](docs/screenshots/dbt-freshness.png)
 
-### dbt models and tests
-
-The saved build report records 16 models, 1 snapshot and 99 passing data tests:
-PASS=116, WARN=0, ERROR=0, SKIP=0. This is a screenshot of the
-[report generated from saved dbt artifacts](docs/screenshots/dbt-build.txt), completed
-at 16:35:18 UTC, rather than a terminal capture. The report retains the dbt State
-reuse message from the execution log.
-
 ![Saved dbt build report showing 116 successful nodes and 99 passing tests](docs/screenshots/dbt-build.png)
 
-### Artifact Registry repository
+### Docker images in Artifact Registry
 
-The reposcope repository uses Docker format and is hosted in Paris (europe-west9).
-The captures show the repository and its three images: analyst, ingestion and transformation.
+The Paris repository contains analyst, ingestion and transformation images.
 
 ![Artifact Registry overview showing the reposcope Docker repository in Paris](docs/screenshots/registry-repository.png)
 
@@ -354,80 +292,36 @@ The captures show the repository and its three images: analyst, ingestion and tr
 
 ### Cloud Storage landing files
 
-The landing bucket is in Paris (europe-west9) and is not public. The selected run
-contains separate raw archives for the three source repositories and load-ready
-issues.ndjson, milestones.ndjson and repositories.ndjson files. Other collection
-run folders remain visible as archived history.
+Raw archives and three load-ready NDJSON files are preserved by collection run.
 
 ![Private Paris landing bucket with raw repository folders and three NDJSON load files](docs/screenshots/landing-files.png)
 
-### BigQuery analytical results
+### BigQuery analytics
 
-The query returns 1,131 observed issues across Dask, pandas and Polars, with source
-refresh at 15:45:16 UTC. These counts describe the collected sample.
+Observed issue counts and refresh timestamps for all three repositories.
 
 ![BigQuery query and observed issue status results for all three repositories](docs/screenshots/warehouse-results.png)
 
-### SCD2 snapshot history
+### SCD2 issue history
 
-The same issue has two observed versions: open, then closed. The earlier version's
-end time matches the new version's start time at 14:35:12 UTC on 1 December 2026.
-The current version has a null dbt_valid_to. These timestamps mark when the pipeline
-observed each version, rather than GitHub's exact change time.
+Two observed versions of the same issue show an open-to-closed transition. The previous
+version's end time matches the new version's start time; a null dbt_valid_to marks the
+current version. Validity timestamps describe when the pipeline observed each version.
 
 ![BigQuery SCD2 history showing open and closed versions of the same issue](docs/screenshots/snapshot-history.png)
 
 ### AI analyst
 
-The chat compares median closure times and includes sample sizes, the source view and
-refresh timestamp. The evidence panel is available beneath the answer; it is collapsed
-in this capture. Dask's sample contains only one closed issue, so it offers little basis
-for comparison.
+An answer comparing median closure times, with sample sizes, source view and refresh time.
 
 ![RepoScope AI answer comparing median closure times and sample sizes](docs/screenshots/ai-answer.png)
-
-<details>
-<summary>SQL for the BigQuery and snapshot screenshots</summary>
-
-```sql
-SELECT repository, observed_issues, observed_open_issues,
-       observed_closed_issues, last_collected_at
-FROM `reposcope-ai-516413.reposcope_analytics.observed_status_summary`
-ORDER BY repository;
-```
-
-Select a real changed issue for the SCD2 screenshot:
-
-```sql
-WITH changed AS (
-  SELECT issue_id
-  FROM `reposcope-ai-516413.reposcope_snapshots.issues_snapshot`
-  GROUP BY issue_id
-  HAVING COUNT(*) > 1
-  ORDER BY issue_id
-  LIMIT 1
-)
-SELECT issue_id, state, title, milestone_id, dbt_valid_from, dbt_valid_to
-FROM `reposcope-ai-516413.reposcope_snapshots.issues_snapshot`
-WHERE issue_id IN (SELECT issue_id FROM changed)
-ORDER BY dbt_valid_from;
-```
-
-If no changed issue is returned, label the capture as initial history or wait for a real
-source change and the next build. Do not manufacture a source change to obtain an image.
-
-</details>
 
 ## Project structure
 
 ```text
 reposcope-ai/
-|-- README.md                 # All project documentation
-|-- docs/
-|   |-- pipeline.png          # Main pipeline illustration
-|   |-- architecture-full.png # Detailed architecture illustration
-|   |-- *.svg, *.mmd          # Vector assets and diagram topology
-|   `-- screenshots/          # Real execution/result captures
+|-- README.md                 # Project documentation
+|-- docs/                     # Pipeline, architecture and execution screenshots
 |-- collect/                  # Extraction, validation and cloud loading
 |-- transformation/dbt/       # Models, snapshot and data tests
 |-- orchestration/dags/       # Airflow schedule and task ordering
@@ -442,6 +336,5 @@ reposcope-ai/
 `-- cloudbuild.yaml           # Remote Docker build steps
 ```
 
-Local data/, .venv/, Terraform state/plans/providers and dbt target/logs are operational
-artifacts ignored by Git. Preserve useful raw history and keep state while its resources
-exist. The source-check workflow lives in .github/workflows/checks.yml.
+Local data, credentials, virtual environments, Terraform state/plans and generated dbt
+artifacts are excluded from Git. Source checks are defined in .github/workflows/checks.yml.
