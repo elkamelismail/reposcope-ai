@@ -343,6 +343,13 @@ reuse message from the execution log.
 
 ![Saved dbt build report showing 116 successful nodes and 99 passing tests](docs/screenshots/dbt-build.png)
 
+### Artifact Registry repository
+
+The reposcope repository uses Docker format and is hosted in Paris (europe-west9).
+This overview shows the registry repository; opening it displays the container image list.
+
+![Artifact Registry overview showing the reposcope Docker repository in Paris](docs/screenshots/registry-repository.png)
+
 ### Cloud Storage landing files
 
 The landing bucket is in Paris (europe-west9) and is not public. The selected run
