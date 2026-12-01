@@ -36,3 +36,11 @@ orchestration:
   time_zone: Europe/Paris
   schedule_paused: false
   lookback_days: 30
+
+airflow:
+  enabled: true
+  environment_name: reposcope-airflow
+  service_account_id: reposcope-airflow
+  dag_id: reposcope_pipeline
+  image_version: composer-3-airflow-2.11.1-build.27
+  environment_size: ENVIRONMENT_SIZE_SMALL

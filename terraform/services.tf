@@ -10,6 +10,7 @@ resource "google_project_service" "required" {
     "workflows.googleapis.com",
     "workflowexecutions.googleapis.com",
     "cloudscheduler.googleapis.com",
+    "composer.googleapis.com",
   ])
   project            = local.gcp.project_id
   service            = each.value
