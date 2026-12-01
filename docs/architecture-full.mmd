@@ -1,0 +1,52 @@
+flowchart TB
+  subgraph Local[Local development]
+    Source[Python / dbt / DAG source + Dockerfile]
+    Config[Shared YAML config]
+    TF[Terraform CLI + ADC]
+    Browser[Authenticated browser or gcloud proxy]
+  end
+  GitHub[GitHub REST API: pandas / Polars / Dask]
+  subgraph GCP[Google Cloud project reposcope-ai-516413]
+    subgraph Paris[Regional storage and runtime: europe-west9 Paris]
+      BuildBucket[Private build-source and log bucket]
+      Build[Cloud Build: Docker build targets]
+      AR[Artifact Registry: ingestion / transformation / analyst images]
+      DagBucket[Composer-managed DAG bucket: DAG + shared config]
+      AF[Cloud Composer Airflow: daily 08:00 Europe/Paris]
+      Ingest[Cloud Run ingestion job]
+      DBT[Cloud Run transformation job: freshness + dbt build]
+      Landing[Private raw landing bucket: JSON + NDJSON]
+      subgraph BQ[BigQuery: six datasets]
+        Raw[reposcope_raw: 3 observation tables]
+        Staging[reposcope_staging: 3 views]
+        Curated[reposcope_curated: 3 entity tables]
+        Marts[reposcope_marts: 4 dimensions + fct_issues]
+        Snapshots[reposcope_snapshots: SCD2 issue history]
+        Analytics[reposcope_analytics: 5 views]
+      end
+      UI[Private Cloud Run service: Streamlit + agent + 5 read-only tools]
+      Check[Manual Cloud Run analyst-check job]
+      Logs[Cloud Logging: platform and task logs]
+    end
+    Vertex[Vertex AI global endpoint]
+    IAM[5 application service accounts + scoped IAM bindings]
+    APIs[Project API enablement]
+  end
+  Source --> BuildBucket --> Build --> AR
+  Config -. DAG config upload .-> DagBucket
+  Source -. DAG upload .-> DagBucket --> AF
+  TF -. provision .-> GCP
+  AR -. pinned images .-> Ingest & DBT & UI & Check
+  AF -. invoke and await .-> Ingest
+  Ingest -. success: next Airflow task .-> DBT
+  GitHub --> Ingest --> Landing --> Raw
+  Raw --> Staging --> Curated
+  DBT -. build .-> BQ
+  Curated --> Marts & Snapshots
+  Marts & Snapshots --> Analytics
+  Analytics <-->|parameterized SELECT only| UI
+  UI <-->|model and function calls| Vertex
+  Browser <--> UI
+  Check --> Analytics & Vertex
+  Ingest & DBT & UI & AF --> Logs
+  IAM -. permissions .-> Ingest & DBT & UI & Check & AF & Build

@@ -257,3 +257,12 @@ query job identifiers. No API keys or service-account key files are required.
 Final observed validation results: [verification.md](docs/verification.md).
 
 The presentation SVG can be regenerated with `python scripts/draw_architecture.py`.
+
+## Full deployment architecture
+
+![Complete deployment architecture](docs/architecture-full.svg)
+
+[Architecture explanation](docs/architecture.md) | [Full-size PNG](docs/architecture-full.png) | [Resource inventory](docs/resource-inventory.md)
+
+This expands the overview to show Docker, Cloud Build, Artifact Registry, Composer,
+all Cloud Run workloads, storage buckets, every BigQuery dataset, identities and APIs.
