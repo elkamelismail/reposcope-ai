@@ -1,12 +1,52 @@
+# Python environments and generated caches
 .venv/
+venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local environment variables (only the empty template is public)
 .env
 .env.*
 !.env.example
+
+# Collected data, local outputs and logs
 data/
+*.log
+
+# Terraform local state, variable values and saved plans
+.terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
-.terraform/
-.pytest_cache/
+*.tfvars.json
+*.tfplan
+*.plan
+terraform.tfstate.d/
+crash.log
+crash.*.log
+# Commit .terraform.lock.hcl when Terraform is initialized.
+
+# Local cloud credentials and private keys
+.gcloud/
+.config/gcloud/
+application_default_credentials.json
+credentials.json
+client_secret*.json
+service-account*.json
+service_account*.json
+*-key.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Private local overrides
+config/*.local.yaml
+config/*.local.yml
+
+# OS files
+.DS_Store
+Thumbs.db
