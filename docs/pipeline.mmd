@@ -1,16 +1,41 @@
 flowchart LR
-  GitHub[GitHub REST API] --> Ingest[Cloud Run: collect and validate]
-  Airflow[Cloud Composer: Airflow at 08:00 Paris] -. task 1 .-> Ingest
-  Ingest --> GCS[Cloud Storage: raw JSON and NDJSON]
-  GCS --> Raw[BigQuery raw: staging load and idempotent MERGE]
-  Airflow -. task 2 after success .-> DBT[Cloud Run: freshness then dbt build]
-  Raw --> DBT --> Curated[Typed latest-state curated tables]
-  Curated --> Star[4 dimensions and issue fact]
-  Curated --> SCD[SCD2 observed history]
-  Star --> Views[5 analytical views]
-  SCD --> Views
-  Views --> Tools[Read-only parameterized query tools]
-  Vertex[Vertex AI] <--> Agent[Conversational analyst]
-  Tools <--> Agent
-  Agent <--> UI[Streamlit chat and supporting results]
-  Terraform[Terraform: infrastructure and IAM] -. provisions .-> Airflow
+  GitHub[GitHub REST API: pandas / Polars / Dask] --> Ingest[Python 3.12: collect and validate
+Cloud Run ingestion job]
+  subgraph GCP[Google Cloud: Paris regional storage and compute]
+    Airflow[Apache Airflow / Cloud Composer
+08:00 Europe/Paris]
+    Airflow -. collect and load .-> Ingest
+    Ingest --> GCS[Cloud Storage landing bucket
+JSON and NDJSON archives]
+    GCS --> Raw[BigQuery raw tables
+staging load + insert-only MERGE]
+    Airflow -. after ingestion succeeds .-> DBT[dbt Core + SQL
+Cloud Run transformation job]
+    Raw --> DBT --> Curated[BigQuery staging + curated]
+    Curated --> Star[BigQuery marts
+4 dimensions + issue fact]
+    Curated --> SCD[BigQuery snapshots
+SCD2 observed history]
+    Star --> Views[BigQuery analytics
+5 analytical views]
+    SCD --> Views
+    Views <--> Tools[Python agent
+5 read-only parameterized tools]
+    Tools <--> UI[Streamlit chat
+Private Cloud Run service]
+    Vertex[Vertex AI: Gemini 3.5 Flash Lite
+Global inference endpoint] <--> Tools
+    Code[Dockerfile: 3 targets] --> Build[Cloud Build
+Source/logs in build bucket]
+    Build --> Registry[Artifact Registry
+3 images pinned by digest]
+    Registry -. images .-> Ingest
+    Registry -. images .-> DBT
+    Registry -. image .-> UI
+    Registry -. image .-> Smoke[Manual analyst-check Cloud Run job]
+    Terraform[Terraform / IAM / service accounts
+ADC and workload identity / Cloud Logging]
+  end
+  Local[Git + GitHub
+GitHub Actions source checks
+Bash + gcloud: manual deployment] --> Code

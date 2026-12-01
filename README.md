@@ -44,7 +44,7 @@ and execution are in **Paris (europe-west9)**; Vertex inference uses the approve
 
 ![RepoScope AI overview](docs/pipeline.svg)
 
-[Full Docker/GCP architecture](docs/architecture.md) | [Full-size diagram](docs/architecture-full.png) | [Resource inventory](docs/resource-inventory.md)
+[Pipeline and technologies](docs/architecture.md) | [Full-size diagram](docs/pipeline.png) | [Resource inventory](docs/resource-inventory.md)
 
 ## Verified results
 

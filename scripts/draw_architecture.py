@@ -1,106 +1,165 @@
-"""Draw the presentation architecture as an editable, dependency-free SVG."""
+"""Generate the presentation pipeline SVG using only the Python standard library.
+
+Keep the main data flow left to right. Build/deployment and shared controls sit
+below it so supporting technologies do not obscure the pipeline.
+"""
 from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-svg = ["""<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1060" viewBox="0 0 1800 1060"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#8b9098"/></marker></defs><rect width="1800" height="1060" fill="white"/><g font-family="Arial,Segoe UI,sans-serif">"""]
+WIDTH, HEIGHT = 2200, 1480
+INK, MUTED = "#243b53", "#62758a"
+BLUE, GREEN, PURPLE = "#367ce0", "#258577", "#7754bd"
 
-def text(x,y,value,size=20,color="#525861",weight="normal",anchor="middle"):
-    svg.append(f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}" font-weight="{weight}" text-anchor="{anchor}">{escape(value)}</text>')
 
-def path(d,color="#a3a8ae",width=2,dashed=False,arrow=False,both=False):
-    svg.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}"'+(' stroke-dasharray="7 6"' if dashed else '')+(' marker-end="url(#arrow)"' if arrow else '')+(' marker-start="url(#arrow)"' if both else '')+'/>')
+def draw():
+    parts = [f'''<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}">
+<defs><marker id="data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="{GREEN}"/></marker>
+<marker id="build" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="{BLUE}"/></marker>
+<marker id="control" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="{PURPLE}"/></marker></defs>
+<rect width="{WIDTH}" height="{HEIGHT}" fill="white"/><g font-family="Arial,Segoe UI,sans-serif">''']
 
-def rect(x,y,w,h,stroke="#d4d7da",radius=24,fill="white",dash=False):
-    svg.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}" fill="{fill}" stroke="{stroke}" stroke-width="2"'+(' stroke-dasharray="6 5"' if dash else '')+'/>')
+    def text(x, y, value, size=21, color=MUTED, bold=False, anchor="middle"):
+        parts.append(f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}" font-weight="{700 if bold else 400}" text-anchor="{anchor}">{escape(value)}</text>')
 
-def run_icon(x,y):
-    svg.append(f'<g transform="translate({x},{y})"><path d="M-30-18L0-35L30-18V18L0 35L-30 18Z" fill="#4285f4"/><path d="M-15-12L0 0L-15 12M0-12L15 0L0 12" stroke="white" stroke-width="5" fill="none"/></g>')
+    def rect(x, y, w, h, fill="white", stroke="#d5dee8", radius=24, dashed=False):
+        parts.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}" fill="{fill}" stroke="{stroke}" stroke-width="2"'+(' stroke-dasharray="8 7"' if dashed else '')+'/>')
 
-def repo_icon(x,y):
-    svg.append(f'<g transform="translate({x},{y})"><circle r="24" fill="#24292f"/><path d="M-7-11V9Q-7 15 0 15M-7 2Q9 2 9-9" fill="none" stroke="white" stroke-width="3"/><circle cx="-7" cy="-11" r="3" fill="white"/><circle cx="9" cy="-9" r="3" fill="white"/><circle cy="15" r="3" fill="white"/></g>')
+    def line(d, kind="data", arrow=True, both=False):
+        color = {"data": GREEN, "build": BLUE, "control": PURPLE}[kind]
+        parts.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="3"'+(' stroke-dasharray="9 7"' if kind == "control" else '')+(f' marker-end="url(#{kind})"' if arrow else '')+(f' marker-start="url(#{kind})"' if both else '')+'/>')
 
-text(45,58,"Data Flow into RepoScope AI's Data Warehouse",34,"#233b59","bold","start")
-text(46,94,"An end-to-end analytics platform for open-source repository activity",19,"#79818b",anchor="start")
-# Airflow sits above the integration and warehouse, like the orchestration bracket in the reference.
-for angle,color in [(0,"#00b7c8"),(90,"#e84555"),(180,"#44c4a1"),(270,"#3e86d4")]:
-    svg.append(f'<path d="M0 0 Q15-42 38-32L17 4Z" transform="translate(935,177) rotate({angle})" fill="{color}"/>')
-text(985,171,"Apache Airflow",29,"#24364b","bold","start")
-text(985,199,"Cloud Composer  |  Daily at 08:00 Paris",17,"#79818b",anchor="start")
-path("M396 288V267Q396 252 411 252H1640Q1655 252 1655 267V288", "#b0b4b8",2.5)
-text(1030,238,"ORCHESTRATION",12,"#93999f")
-text(185,315,"Source systems",18,"#777e86")
-text(525,315,"Data pipelines",18,"#777e86")
-text(790,315,"Raw landing",18,"#777e86")
-text(1175,315,"Data warehouse",18,"#777e86")
-text(1630,315,"Analytics & AI",18,"#777e86")
-# Source grouping.
-rect(38,358,290,425,"#d5eeef",7,dash=True)
-text(183,386,"Batch / daily collection",20,"#4b5967","bold")
-for y,title,sub in [(455,"pandas","pandas-dev/pandas"),(575,"Polars","pola-rs/polars"),(695,"Dask","dask/dask")]:
-    repo_icon(88,y)
-    text(135,y-3,title,23,"#253346","bold","start")
-    text(135,y+24,sub,14,"#858b93",anchor="start")
-text(182,820,"GitHub REST API",19,"#525861","bold")
-text(182,846,"Repositories, issues and milestones",15,"#858b93")
-# The ingestion cloud.
-path("M440 536C388 536 386 476 416 464C395 423 432 387 467 402C481 356 546 355 566 390C606 377 643 403 637 441C677 458 660 521 624 525C607 552 578 549 558 538C532 555 506 550 489 539Z", "#c4dee8",3)
-run_icon(526,443)
-text(526,501,"Cloud Run",24,"#3378c8","bold")
-for y,end in [(455,448),(575,481),(695,516)]: path(f"M329 {y}L406 {end}",arrow=True)
-text(525,592,"Python ingestion job",21,"#4b5967","bold")
-text(525,622,"Collect, validate and filter PRs",16,"#858b93")
-text(525,647,"Pagination and rate-limit handling",16,"#858b93")
-# Storage icon and labels.
-svg.append('<g transform="translate(790,469)"><path d="M-46-30H46L35 35Q0 58-35 35Z" fill="#4285f4"/><ellipse cy="-30" rx="46" ry="15" fill="#79a7f8"/><path d="M-26-10V26M0-7V33M26-10V26" stroke="white" stroke-width="5" opacity=".8"/></g>')
-text(790,559,"Cloud Storage",23,"#397bc5","bold")
-text(790,592,"Raw files per run",17)
-text(790,620,"JSON archives + NDJSON",15,"#858b93")
-path("M656 480H730",arrow=True)
-path("M850 480H930",arrow=True)
-text(790,695,"Validated, replay-safe loading",16,"#68727d")
-text(790,722,"Staging table + MERGE",15,"#93999f")
-# Warehouse container: BigQuery, dbt and explicit model layers.
-rect(938,351,475,501,"#d1d4d8",55)
-svg.append('<g transform="translate(1010,410)"><circle r="28" fill="#4285f4"/><circle cx="-3" cy="-3" r="13" stroke="white" stroke-width="4" fill="none"/><path d="M7 7L19 19M-10 2V-5M-3 2V-10M4 2V-3" stroke="white" stroke-width="3"/></g>')
-text(1054,421,"BigQuery",35,"#4285f4","bold","start")
-text(1176,466,"Raw / landing tables",18,"#5e6772")
-path("M1175 483V505",arrow=True)
-# dbt-like transformation symbol, with clear text branding.
-svg.append('<g transform="translate(1095,544)" stroke="#ef795f" stroke-width="9" stroke-linecap="round"><path d="M-17-17L17 17M17-17L-17 17M-25 0H25M0-25V25"/></g>')
-text(1138,557,"dbt",42,"#282c31","bold","start")
-text(1175,594,"Freshness checks + 99 data tests",16,"#858b93")
-path("M1175 610V632",arrow=True)
-text(1175,664,"Curated layer",21,"#4b5967","bold")
-text(1175,691,"Typed, cleaned, latest-state records",15,"#858b93")
-path("M1175 706V725",arrow=True)
-text(1175,757,"Star schema + SCD2 history",21,"#4b5967","bold")
-text(1175,788,"4 dimensions + issue fact + snapshot",15,"#858b93")
-text(1175,816,"5 business-question views",16,"#526172")
-# Consumption endpoints and branched arrows.
-path("M1413 602L1507 458",arrow=True)
-path("M1413 602L1507 728",arrow=True)
-svg.append('<g transform="translate(1610,402)"><path d="M0-34Q7-7 34 0Q7 7 0 34Q-7 7-34 0Q-7-7 0-34Z" fill="#7c63cd"/><path d="M35-36Q38-25 49-22Q38-19 35-8Q32-19 21-22Q32-25 35-36Z" fill="#5e9cf0"/></g>')
-text(1610,467,"Vertex AI analyst",24,"#6652a3","bold")
-text(1610,498,"Global model endpoint",16,"#858b93")
-text(1610,525,"5 read-only query tools",16,"#525861")
-text(1610,550,"Bounded, parameterized SQL",15,"#858b93")
-# Browser / chat screen.
-svg.append('<g transform="translate(1610,682)"><rect x="-44" y="-32" width="88" height="61" rx="7" stroke="#eb5966" stroke-width="4" fill="white"/><path d="M-44-16H44M-23-24H-21M-12-24H-10" stroke="#eb5966" stroke-width="3"/><path d="M-24-2H23M-24 10H8" stroke="#f18d95" stroke-width="4"/></g>')
-text(1610,755,"Streamlit chat",24,"#d75160","bold")
-text(1610,785,"Questions, answers and evidence",16,"#858b93")
-text(1610,811,"Private Cloud Run service",16,"#525861")
-path("M1610 573V638",arrow=True,both=True)
-# Orchestration links, stopping above components.
-path("M525 267V285M525 350V367", "#b3b7bd",1.7,True,True)
-path("M1175 267V285M1175 346V351", "#b3b7bd",1.7,True,True)
-text(525,338,"1. Collect and load",13,"#9299a1")
-text(1175,338,"2. Transform after success",13,"#9299a1")
-# Bottom infrastructure rail.
-path("M396 895V915Q396 928 410 928H1640Q1655 928 1655 915V895", "#b0b4b8",2)
-text(1025,969,"Terraform  /  IAM  /  Artifact Registry  /  Cloud Build  /  Cloud Logging",19,"#526172","bold")
-text(1025,999,"Storage, warehouse and cloud runtimes: Paris (europe-west9)",16,"#858b93")
-text(45,1040,"Observed issue coverage only; this pipeline does not claim a complete repository backlog.",14,"#9299a1",anchor="start")
-svg.append('</g></svg>')
-(ROOT/'docs/pipeline.svg').write_text(''.join(svg),encoding='utf-8')
-print('Updated docs/pipeline.svg')
+    def run_icon(x, y, scale=1):
+        parts.append(f'<g transform="translate({x},{y}) scale({scale})"><path d="M-30-18L0-35L30-18V18L0 35L-30 18Z" fill="{BLUE}"/><path d="M-15-12L0 0L-15 12M0-12L15 0L0 12" stroke="white" stroke-width="5" fill="none"/></g>')
+
+    def bucket(x, y, scale=1):
+        parts.append(f'<g transform="translate({x},{y}) scale({scale})"><path d="M-46-30H46L35 35Q0 58-35 35Z" fill="{BLUE}"/><ellipse cy="-30" rx="46" ry="15" fill="#8bb4f6"/><path d="M-26-10V26M0-7V33M26-10V26" stroke="white" stroke-width="5"/></g>')
+
+    text(45, 59, "RepoScope AI | From GitHub activity to evidence-backed answers", 35, INK, True, "start")
+    text(45, 99, "Daily collection, tested analytics and an AI analyst for pandas, Polars and Dask", 23, MUTED, anchor="start")
+
+    # One cloud boundary; the explicit inference label identifies its global exception.
+    rect(355, 135, 1810, 1210, "#fcfdff", "#d8e3f0", 32)
+    text(385, 175, "GOOGLE CLOUD  /  reposcope-ai-516413", 23, BLUE, True, "start")
+    text(2135, 175, "Regional storage and compute: Paris (europe-west9)", 21, MUTED, anchor="end")
+
+    # Scheduler above the two ordered jobs; it does not schedule the chat service.
+    for angle, color in [(0,"#00b7c8"),(90,"#e84555"),(180,"#44c4a1"),(270,"#3e86d4")]:
+        parts.append(f'<path d="M0 0 Q15-42 38-32L17 4Z" transform="translate(855,235) rotate({angle})" fill="{color}"/>')
+    text(915, 231, "Apache Airflow on Cloud Composer", 28, INK, True, "start")
+    text(915, 263, "08:00 Europe/Paris  |  DAG and settings in Composer bucket", 20, MUTED, anchor="start")
+    line("M545 355V300H1060V612H1115", "control")
+    line("M545 405V420", "control")
+    # Cover the line with readable labels, leaving the two task controls unambiguous.
+    rect(405, 313, 280, 40, "#fcfdff", "#fcfdff", 0)
+    text(545, 340, "1. Collect and load", 20, PURPLE, True)
+    rect(755, 313, 350, 40, "#fcfdff", "#fcfdff", 0)
+    text(930, 340, "2. Freshness + dbt after success", 20, PURPLE, True)
+
+    for x, label in [(185,"SOURCES"),(545,"INGESTION"),(890,"RAW ARCHIVE"),(1340,"WAREHOUSE"),(1900,"ANALYTICS + AI")]:
+        text(x, 390, label, 20, MUTED, True)
+
+    # GitHub sources: source repositories are not dependencies used to implement the app.
+    rect(40, 420, 290, 575, "white", "#c9e6e5", 12, True)
+    text(185, 460, "GitHub REST API", 25, INK, True)
+    for y, title, repo in [(535,"pandas","pandas-dev/pandas"),(660,"Polars","pola-rs/polars"),(785,"Dask","dask/dask")]:
+        parts.append(f'<g transform="translate(87,{y})"><circle r="24" fill="#24292f"/><path d="M-7-11V9Q-7 15 0 15M-7 2Q9 2 9-9" fill="none" stroke="white" stroke-width="3"/><circle cx="-7" cy="-11" r="3" fill="white"/><circle cx="9" cy="-9" r="3" fill="white"/><circle cy="15" r="3" fill="white"/></g>')
+        text(126, y-3, title, 26, INK, True, "start")
+        text(126, y+28, repo, 18, MUTED, anchor="start")
+    text(185, 885, "Repositories", 22)
+    text(185, 918, "Issues + milestones", 22)
+    text(185, 964, "Recent-update sample", 19, GREEN, True)
+
+    # Ingestion cloud silhouette retains the visual language of the original overview.
+    parts.append('<path d="M435 610C382 610 378 548 409 532C389 488 429 450 468 465C482 416 549 416 572 453C618 439 660 469 651 512C698 531 680 598 640 601C621 633 589 629 566 616C538 636 508 629 489 617Z" fill="white" stroke="#c6ddea" stroke-width="3"/>')
+    run_icon(540, 502)
+    text(540, 564, "Cloud Run Job", 27, BLUE, True)
+    text(545, 690, "Python 3.12", 26, INK, True)
+    text(545, 727, "Collect + validate", 23)
+    text(545, 762, "Exclude pull requests", 21)
+    text(545, 797, "Pagination + bounded retries", 20)
+    text(545, 875, "collect.pipeline", 20, BLUE, True)
+    text(545, 914, "30-day update lookback", 20)
+    line("M330 548H393")
+
+    bucket(890, 534, 1.15)
+    text(890, 637, "Cloud Storage", 28, BLUE, True)
+    text(890, 681, "Landing bucket", 24, INK, True)
+    text(890, 721, "Run-by-run archives", 21)
+    text(890, 758, "JSON + NDJSON", 22)
+    text(890, 860, "Load via staging tables", 20)
+    text(890, 898, "Insert-only MERGE", 22, GREEN, True)
+    text(890, 934, "Same-run replay protection", 19)
+    line("M682 548H825")
+    line("M951 548H1085")
+    text(1016, 525, "Load", 19, GREEN)
+
+    # Warehouse layers show SQL/dbt on a real transformation job, not a separate database.
+    rect(1085, 420, 510, 610, "white", "#ced9e5", 42)
+    parts.append(f'<g transform="translate(1170,470)"><circle r="27" fill="{BLUE}"/><circle cx="-3" cy="-3" r="12" stroke="white" stroke-width="4" fill="none"/><path d="M7 7L19 19M-10 2V-5M-3 2V-10M4 2V-3" stroke="white" stroke-width="3"/></g>')
+    text(1215, 480, "BigQuery", 33, BLUE, True, "start")
+    text(1340, 526, "raw: 3 observation tables", 22, INK, True)
+    line("M1340 542V566")
+    rect(1115, 574, 450, 104, "#fff8f4", "#f4d5c9", 18)
+    text(1340, 612, "dbt Core + SQL", 29, "#d66e50", True)
+    text(1340, 647, "Python on a Cloud Run Job", 21)
+    line("M1340 688V710")
+    text(1340, 744, "staging + curated", 24, INK, True)
+    text(1340, 778, "Typed views + latest observed state", 20)
+    line("M1340 792V811")
+    text(1340, 845, "marts + snapshots", 24, INK, True)
+    text(1340, 878, "4 dimensions + issue fact + SCD2", 20)
+    line("M1340 890V910")
+    text(1340, 941, "analytics: 5 query views", 24, INK, True)
+    text(1340, 998, "3 freshness checks  |  99 data tests", 20, GREEN, True)
+
+    # Model traffic and warehouse queries are separate paths through the same agent.
+    rect(1670, 420, 455, 345, "white", "#eed2da", 30)
+    parts.append('<g transform="translate(1897,468)"><rect x="-38" y="-24" width="76" height="52" rx="6" stroke="#da5b74" stroke-width="4" fill="white"/><path d="M-38-9H38M-22 4H21M-22 15H5" stroke="#da5b74" stroke-width="3"/></g>')
+    text(1897, 540, "Streamlit chat", 29, "#cf526d", True)
+    text(1897, 576, "Private Cloud Run service", 21, INK, True)
+    text(1897, 621, "Python agent + 5 read-only tools", 22)
+    text(1897, 658, "Parameterized BigQuery SELECTs", 21)
+    text(1897, 708, "Answers + rows + refresh times", 21)
+    text(1897, 741, "Manual analyst-check Cloud Run Job", 18)
+    line("M1595 942H1630V648H1670", both=True)
+    line("M1897 775V840", both=True)
+    text(1920, 814, "Model + tool calls", 18, MUTED, anchor="start")
+    rect(1670, 850, 455, 180, "#fbf8ff", "#dfd2ee", 28)
+    parts.append(f'<path d="M1730 880Q1735 900 1755 905Q1735 910 1730 930Q1725 910 1705 905Q1725 900 1730 880Z" fill="{PURPLE}"/>')
+    text(1915, 911, "Google Vertex AI", 27, PURPLE, True)
+    text(1897, 955, "Gemini 3.5 Flash Lite", 23, INK, True)
+    text(1897, 997, "Global inference endpoint", 21, PURPLE)
+
+    # Build/release rail makes Docker and all three container images visible.
+    text(390, 1084, "BUILD AND DEPLOY", 19, BLUE, True, "start")
+    rect(385, 1104, 1750, 135, "#f0f6ff", "#d5e4f8", 20)
+    for x, title, detail in [(565,"Docker + Python code","3 Dockerfile targets"),(1000,"Cloud Build","Source/logs: build bucket"),(1435,"Artifact Registry","3 images pinned by digest"),(1905,"Cloud Run runtimes","Ingestion / dbt / analyst")]:
+        text(x, 1151, title, 25, BLUE, True)
+        text(x, 1196, detail, 20)
+    for a,b in [(750,806),(1190,1230),(1640,1700)]:
+        line(f"M{a} 1165H{b}", "build")
+
+    text(1260, 1285, "Terraform  |  IAM + service accounts  |  ADC / workload identity  |  Cloud Logging", 23, INK, True)
+    text(1260, 1320, "Infrastructure and permissions  /  keyless authentication  /  execution and build logs", 20)
+
+    # Local source/checks outside the Google Cloud boundary.
+    rect(40, 1104, 290, 175, "white", "#d5dee8", 16)
+    text(185, 1146, "Git + GitHub", 25, INK, True)
+    text(185, 1183, "GitHub Actions", 23, INK, True)
+    text(185, 1218, "Source checks configured", 18)
+    text(185, 1253, "Bash + gcloud: manual deploy", 17)
+    line("M330 1165H385", "build")
+
+    for x, kind, label in [(50,"data","Data / query / model interaction"),(755,"control","Airflow task order"),(1340,"build","Container build and deployment")]:
+        line(f"M{x} 1391H{x+55}", kind)
+        text(x+73, 1398, label, 21, MUTED, anchor="start")
+    text(45, 1450, "Coverage: recently updated GitHub issues, not the complete backlog. SCD2 records only changes observed between collection runs.", 20, MUTED, anchor="start")
+    parts.append("</g></svg>")
+    destination = ROOT / "docs/pipeline.svg"
+    destination.write_text("".join(parts), encoding="utf-8")
+    print(f"Generated {destination.relative_to(ROOT)} ({WIDTH} x {HEIGHT})")
+
+
+if __name__ == "__main__":
+    draw()

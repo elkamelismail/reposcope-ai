@@ -1,15 +1,20 @@
-# Complete RepoScope AI architecture
+# RepoScope AI pipeline architecture
 
-![Complete deployment architecture](architecture-full.svg)
+![RepoScope AI pipeline and technologies](pipeline.svg)
 
-[Full-size PNG](architecture-full.png) | [Editable SVG](architecture-full.svg) | [Mermaid source](architecture-full.mmd) | [Exact resource inventory](resource-inventory.md)
+[Full-size PNG](pipeline.png) | [Editable SVG](pipeline.svg) | [Mermaid topology](pipeline.mmd) | [Resource inventory](resource-inventory.md)
 
-The full diagram complements the smaller [presentation overview](pipeline.svg). It separates four flows:
+The main diagram follows the data from left to right, using the same presentation style
+as pipeline.png. The lower rail shows how Docker images reach the cloud runtimes.
 
-- **Blue:** source archive, Docker build, registry push and digest-pinned image deployment.
-- **Purple dashed:** Airflow orchestration, dependencies and Terraform DAG/config upload.
-- **Green:** source data, storage, warehouse transformations, read-only queries and model/chat traffic.
-- **Gray dashed:** infrastructure provisioning and platform logging.
+- **Green:** data, warehouse queries and agent/model interaction.
+- **Purple dashed:** Airflow ordering of the ingestion and transformation jobs.
+- **Blue:** source packaging, Docker builds, registry publication and image deployment.
+
+The Google Cloud boundary groups the regional services and the explicitly labelled global
+Vertex AI endpoint. The diagram names the main technologies, six warehouse datasets,
+three image targets, buckets, workload identities and manual analyst check. Composer's
+Google-managed internals are abstracted; the resource inventory provides the exact list.
 
 ## Build and deployment
 
@@ -29,4 +34,9 @@ Five application identities separate build, ingestion, transformation, Airflow a
 
 The resource inventory lists every Terraform-managed instance and the dbt-managed objects. Google-managed service agents and Composer internals are platform-managed dependencies rather than separately authored Terraform resources. Retained Workflows/Scheduler API enablement does not represent an active old workflow or scheduler.
 
-Regenerate the SVG using `python scripts/draw_full_architecture.py`. The PNG is a 2240 x 1660 render of that SVG. Runtime data, credentials, temporary browser profiles and Terraform state remain outside Git.
+Regenerate the presentation SVG using `python scripts/draw_architecture.py`. The PNG is
+a 2200 x 1480 render of that SVG. Keep PNG and SVG synchronized after changes.
+Runtime data, credentials, temporary browser profiles and Terraform state remain outside Git.
+
+For infrastructure inspection, the older [detailed resource map](architecture-full.png)
+and its [editable source](architecture-full.svg) remain available as a supplementary view.
