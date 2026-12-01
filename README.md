@@ -255,3 +255,5 @@ Model calls are billed separately. The UI shows supporting rows, source refresh 
 query job identifiers. No API keys or service-account key files are required.
 
 Final observed validation results: [verification.md](docs/verification.md).
+
+The presentation SVG can be regenerated with `python scripts/draw_architecture.py`.
