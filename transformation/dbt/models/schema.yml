@@ -1,7 +1,8 @@
 version: 2
 models:
 - name: stg_repositories
-  description: stg repositories
+  description: One typed repository observation per run; JSON extraction before latest-state
+    selection.
   columns:
   - name: observation_id
     data_tests:
@@ -14,7 +15,8 @@ models:
     data_tests:
     - not_null
 - name: stg_issues
-  description: stg issues
+  description: One typed issue observation per run; source pull requests were excluded
+    during loading.
   columns:
   - name: observation_id
     data_tests:
@@ -27,7 +29,8 @@ models:
     data_tests:
     - not_null
 - name: stg_milestones
-  description: stg milestones
+  description: One typed milestone observation per run, including open and closed
+    milestones.
   columns:
   - name: observation_id
     data_tests:
@@ -40,7 +43,7 @@ models:
     data_tests:
     - not_null
 - name: repositories
-  description: repositories
+  description: One latest observed row per GitHub repository ID.
   columns:
   - name: repository_id
     data_tests:
@@ -59,7 +62,7 @@ models:
     data_tests:
     - not_null
 - name: milestones
-  description: milestones
+  description: One latest observed row per GitHub milestone ID.
   columns:
   - name: milestone_id
     data_tests:
@@ -80,7 +83,8 @@ models:
           - open
           - closed
 - name: issues
-  description: issues
+  description: One latest observed row per GitHub issue ID, with repository and sentinel
+    dimension keys.
   columns:
   - name: issue_id
     data_tests:
@@ -123,7 +127,8 @@ models:
     data_tests:
     - not_null
 - name: dim_repository
-  description: dim repository
+  description: 'Repository dimension: one row per repository ID, with latest descriptive
+    attributes.'
   columns:
   - name: repository_id
     data_tests:
@@ -136,7 +141,8 @@ models:
     data_tests:
     - not_null
 - name: dim_author
-  description: dim author
+  description: 'Author dimension: one row per observed author ID, plus the -1 unknown
+    member.'
   columns:
   - name: author_id
     data_tests:
@@ -157,7 +163,8 @@ models:
           - Mannequin
           - Unknown
 - name: dim_milestone
-  description: dim milestone
+  description: 'Milestone dimension: one row per milestone ID, plus the -1 no-milestone
+    member.'
   columns:
   - name: milestone_id
     data_tests:
@@ -176,7 +183,8 @@ models:
           - closed
           - none
 - name: dim_date
-  description: dim date
+  description: 'Calendar dimension: one UTC date per date_key for creation and closure
+    joins.'
   columns:
   - name: date_key
     data_tests:
@@ -245,7 +253,8 @@ models:
           to: ref('dim_date')
           field: date_key
 - name: observed_status_summary
-  description: observed status summary
+  description: 'One row per repository: latest open/closed counts within observed
+    issue coverage.'
   columns:
   - name: repository_id
     data_tests:
@@ -258,7 +267,8 @@ models:
     data_tests:
     - not_null
 - name: resolution_metrics
-  description: resolution metrics
+  description: 'One row per repository: closed sample size and exact median/average
+    lifetime hours to latest closure.'
   columns:
   - name: repository_id
     data_tests:
@@ -271,7 +281,8 @@ models:
     data_tests:
     - not_null
 - name: stale_issues
-  description: stale issues
+  description: One row per observed open issue with no source update for at least
+    30 days; coverage is incomplete.
   columns:
   - name: issue_id
     data_tests:
@@ -284,7 +295,8 @@ models:
     data_tests:
     - not_null
 - name: weekly_activity
-  description: weekly activity
+  description: 'One row per repository and Monday-start week: sampled creation and
+    latest closure counts.'
   columns:
   - name: activity_id
     data_tests:
@@ -297,7 +309,8 @@ models:
     data_tests:
     - not_null
 - name: observed_issue_changes
-  description: observed issue changes
+  description: One row per tracked snapshot transition after the initial observed
+    issue version.
   columns:
   - name: change_id
     data_tests:

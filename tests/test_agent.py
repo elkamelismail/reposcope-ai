@@ -29,3 +29,17 @@ class AgentTests(unittest.TestCase):
         result = ask("Show status", client=client, executor=lambda name,args: {"rows": [{"n":3}]})
         self.assertEqual(len(result['evidence']), 1)
         self.assertIn('3 issues', result['answer'])
+
+    def test_rejected_calls_still_consume_tool_budget(self):
+        from google.genai import types
+        client = Mock()
+        calls = [SimpleNamespace(name="unknown_tool", args={}) for _ in range(6)]
+        content = types.Content(role="model", parts=[types.Part.from_function_call(name="unknown_tool", args={})])
+        client.models.generate_content.side_effect = [
+            SimpleNamespace(function_calls=calls, candidates=[SimpleNamespace(content=content)]),
+            SimpleNamespace(function_calls=calls[:1], candidates=[SimpleNamespace(content=content)]),
+        ]
+        executor = Mock(side_effect=ValueError("Unknown tool"))
+        with self.assertRaisesRegex(RuntimeError, "Tool budget"):
+            ask("Show status", client=client, executor=executor)
+        self.assertEqual(executor.call_count, 6)

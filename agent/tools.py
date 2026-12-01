@@ -20,6 +20,11 @@ def settings():
 
 
 def query_tool(name, arguments, client=None):
+    """Select an allowlisted view, validate filters, then return rows and freshness metadata.
+
+    The caller supplies a tool name and parameters, never SQL or a dataset identifier.
+    This performs read-only BigQuery jobs; results are capped at 100 rows per tool.
+    """
     if name not in VIEWS or set(arguments) - {"repository", "limit"}:
         raise ValueError("Unknown analytical tool or argument")
     repository = arguments.get("repository", "")

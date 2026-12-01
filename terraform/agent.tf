@@ -26,7 +26,7 @@ resource "google_project_iam_member" "analyst_model" {
 }
 
 resource "google_cloud_run_v2_service" "analyst" {
-  count               = try(local.images.analyst, "") != "" ? 1 : 0
+  count               = local.settings.agent.enabled && try(local.images.analyst, "") != "" ? 1 : 0
   project             = local.gcp.project_id
   location            = local.gcp.region
   name                = local.settings.agent.service_name
@@ -55,7 +55,7 @@ output "analyst_url" {
 
 
 resource "google_cloud_run_v2_job" "analyst_check" {
-  count               = try(local.images.analyst, "") != "" ? 1 : 0
+  count               = local.settings.agent.enabled && try(local.images.analyst, "") != "" ? 1 : 0
   project             = local.gcp.project_id
   location            = local.gcp.region
   name                = "${local.settings.agent.service_name}-check"

@@ -1,8 +1,7 @@
 """Submit an explicit source allowlist to Cloud Build and record image digests."""
+import argparse
 import hashlib
-import json
 import os
-import sys
 from pathlib import Path
 import shutil
 import subprocess
@@ -31,8 +30,11 @@ def build_files(root):
     return files
 
 
-def main():
-    targets = ("analyst",) if "--analyst-only" in sys.argv else ("ingestion", "transformation", "analyst")
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--analyst-only", action="store_true", help="Build only the chat image and preserve the other image digests")
+    args = parser.parse_args(argv)
+    targets = ("analyst",) if args.analyst_only else ("ingestion", "transformation", "analyst")
     settings = yaml.safe_load((ROOT / "config/settings.yaml").read_text(encoding="utf-8"))
     gcp, runtime = settings["gcp"], settings["orchestration"]
     project, region = gcp["project_id"], gcp["region"]

@@ -1,8 +1,12 @@
+# Shared Terraform/application configuration. Keep secrets out of this file.
+# Rebuild affected images after changing settings consumed by a Cloud Run job/service.
+# Regional resources and the warehouse share the Paris location.
 gcp:
   project_id: reposcope-ai-516413
   region: europe-west9
   bigquery_location: europe-west9
 
+# Durable raw files and observations; names must be unique in the target project.
 landing:
   bucket_name: reposcope-ai-516413-landing
   dataset_id: reposcope_raw
@@ -12,6 +16,7 @@ landing:
     issues: issues
     milestones: milestones
 
+# dbt output datasets and its workload identity.
 transformation:
   service_account_id: reposcope-transformation
   datasets:
@@ -21,6 +26,7 @@ transformation:
     snapshots: reposcope_snapshots
     analytics: reposcope_analytics
 
+# Pipeline images/jobs, repository build settings and collection lookback.
 orchestration:
   enabled: true
   artifact_repository: reposcope
@@ -32,6 +38,7 @@ orchestration:
   time_zone: Europe/Paris
   lookback_days: 30
 
+# Composer owns scheduling; disabling it removes the managed environment.
 airflow:
   enabled: true
   environment_name: reposcope-airflow
@@ -40,7 +47,9 @@ airflow:
   image_version: composer-3-airflow-2.11.1-build.27
   environment_size: ENVIRONMENT_SIZE_SMALL
 
+# The optional private analyst runtime uses the approved global inference endpoint.
 agent:
+  enabled: true
   model: gemini-3.5-flash-lite
   location: global
   service_account_id: reposcope-analyst
