@@ -343,6 +343,15 @@ reuse message from the execution log.
 
 ![Saved dbt build report showing 116 successful nodes and 99 passing tests](docs/screenshots/dbt-build.png)
 
+### Cloud Storage landing files
+
+The landing bucket is in Paris (europe-west9) and is not public. The selected run
+contains separate raw archives for the three source repositories and load-ready
+issues.ndjson, milestones.ndjson and repositories.ndjson files. Other collection
+run folders remain visible as archived history.
+
+![Private Paris landing bucket with raw repository folders and three NDJSON load files](docs/screenshots/landing-files.png)
+
 ### BigQuery analytical results
 
 The query returns 1,131 observed issues across Dask, pandas and Polars, with source
@@ -375,7 +384,6 @@ Save any additional real captures in docs/screenshots/:
 
 | Filename | Where to open | What to capture |
 | --- | --- | --- |
-| landing-files.png | Cloud Storage > reposcope-ai-516413-landing > runs > a successful run | Bucket/run path and the raw/ and load/ folders; a second capture inside load/ can show the NDJSON files |
 | registry-images.png | Artifact Registry > europe-west9 > reposcope | The ingestion, transformation and analyst image names; open an image's versions for an extra digest capture if needed |
 
 Use the actual run/date/count shown in the capture. Hide personal email/payment details,
