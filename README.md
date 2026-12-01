@@ -6,7 +6,7 @@ RepoScope AI is a data engineering capstone. It collects public GitHub data, pre
 observations, builds a BigQuery warehouse with dbt, and lets an AI analyst answer questions
 using read-only queries and visible supporting results.
 
-[Objective](#objective) | [Architecture](#architecture) | [Results](#verified-results) | [Run](#run-the-project) | [Data model](#data-model-and-ai-behavior) | [Screenshots](#screenshots-to-provide) | [Costs](#limits-security-and-costs)
+[Objective](#objective) | [Architecture](#architecture) | [Results](#verified-results) | [Run](#run-the-project) | [Data model](#data-model-and-ai-behavior) | [Screenshots](#execution-screenshots) | [Costs](#limits-security-and-costs)
 
 ## Objective
 
@@ -134,7 +134,7 @@ They describe our collected sample, not the repositories' complete backlogs.
 - Live evaluations check tool routing and evidence presence, not every generated sentence.
   Local evaluation output stays in ignored data/agent-evaluation.json.
 - GitHub Actions is configured; a successful remote workflow is not claimed before the
-  commits are pushed and the workflow runs. Screenshots are still pending.
+  commits are pushed and the workflow runs. The execution screenshots are included below.
 
 These are dated execution results. Consolidating documentation does not represent a new
 pipeline run, and offline UI fixtures are not used as screenshot evidence.
@@ -316,29 +316,64 @@ fact row preservation and snapshot intervals. Three source freshness checks warn
 prove every repository was collected recently. The transformation job runs freshness
 before dbt build; source freshness is a separate dbt command.
 
-## Screenshots to provide
+## Execution screenshots
 
-Save real captures in **docs/screenshots/** or send them in chat. The diagrams above
-already exist. The following captures will document actual execution and results:
+The following captures document the project on **1 December 2026**.
 
-| Priority | Filename | What must be visible |
-| --- | --- | --- |
-| 1 | airflow-run.png | Airflow reposcope_pipeline, successful run ID/date and both green tasks: collect_and_load and freshness_and_dbt_build |
-| 2 | dbt-checks.png | Actual PASS=116 / WARN=0 / ERROR=0 / SKIP=0 build summary and three freshness PASS results; use an extra image if needed |
-| 3 | warehouse-results.png | BigQuery dataset tree, query text and populated observed_status_summary results |
-| 4 | ai-answer.png | Real question/answer and expanded evidence with rows and source refresh time |
-| Optional | snapshot-history.png | At least two real versions of one issue with dbt_valid_from/dbt_valid_to |
-| Optional | landing-files.png | Landing bucket run folder showing raw JSON and load NDJSON |
-| Optional | registry-images.png | Artifact Registry reposcope repository with all three images and visible digests |
+### Airflow orchestration
 
-Open the [plain-text dbt build report](docs/screenshots/dbt-build.txt) for a readable
-screenshot of the saved run results. The report includes its run timestamp and actual log summary.
+The DAG overview shows two successful runs, with both collect_and_load and
+freshness_and_dbt_build green. The latest displayed run started at 15:45:04 UTC.
 
-For the AI screenshot, ask: **"Compare median closure times and include sample sizes."**
-Use final_verify_20261201 or a newer successful Airflow run. Use the actual run/date/count
-shown in each capture. Crop to readable panels and hide personal email/payment details,
-tokens, keys and unrelated browser tabs. Project/resource names may remain visible.
-Screenshots will be embedded here when supplied; no placeholder images are published.
+![Airflow DAG overview with two successful runs and both tasks green](docs/screenshots/airflow-run.png)
+
+### dbt source freshness
+
+All three raw sources passed their freshness checks in this local execution.
+
+![dbt freshness results showing PASS for issues, milestones and repositories](docs/screenshots/dbt-freshness.png)
+
+### dbt models and tests
+
+The saved build report records 16 models, 1 snapshot and 99 passing data tests:
+PASS=116, WARN=0, ERROR=0, SKIP=0. This is a screenshot of the
+[report generated from saved dbt artifacts](docs/screenshots/dbt-build.txt), completed
+at 16:35:18 UTC, rather than a terminal capture. The report retains the dbt State
+reuse message from the execution log.
+
+![Saved dbt build report showing 116 successful nodes and 99 passing tests](docs/screenshots/dbt-build.png)
+
+### BigQuery analytical results
+
+The query returns 1,131 observed issues across Dask, pandas and Polars, with source
+refresh at 15:45:16 UTC. These counts describe the collected sample.
+
+![BigQuery query and observed issue status results for all three repositories](docs/screenshots/warehouse-results.png)
+
+### AI analyst
+
+The chat compares median closure times and includes sample sizes, the source view and
+refresh timestamp. The evidence panel is available beneath the answer; it is collapsed
+in this capture. Dask's sample contains only one closed issue, so it offers little basis
+for comparison.
+
+![RepoScope AI answer comparing median closure times and sample sizes](docs/screenshots/ai-answer.png)
+
+<details>
+<summary>Optional additional screenshots</summary>
+
+Save any additional real captures in docs/screenshots/:
+
+| Filename | What to capture |
+| --- | --- |
+| snapshot-history.png | Two real versions of one issue with dbt_valid_from/dbt_valid_to |
+| landing-files.png | Landing bucket run folder showing raw JSON and load NDJSON |
+| registry-images.png | Artifact Registry reposcope repository with the three image digests |
+
+Use the actual run/date/count shown in the capture. Hide personal email/payment details,
+tokens, keys and unrelated browser tabs. Project and resource names may remain visible.
+
+</details>
 
 <details>
 <summary>SQL for the BigQuery and snapshot screenshots</summary>
