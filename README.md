@@ -67,3 +67,19 @@ Cloud deployment, dbt, scheduling, and AI are future milestones.
 - https://docs.github.com/en/rest/issues/issues#list-repository-issues
 - https://docs.github.com/en/rest/issues/milestones#list-milestones
 - https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
+
+## Validate a local run
+
+From Bash with the virtual environment activated:
+
+```bash
+python -m collect.validate data/raw/20261201T132952Z_4ab6888a
+```
+
+Replace the directory with your run. The validator reads local files without changing
+raw data or calling GitHub. It prints a JSON report and exits nonzero on validation errors.
+Checks cover required issue fields, unique IDs/numbers, states, timestamps, repository and
+milestone relationships, raw/filtered consistency, and manifest counts. Missing authors
+are warnings because source accounts may be unavailable; missing milestones are optional.
+Page-capped runs are flagged as partial even when their collected records pass validation.
+Passing validates collected records, not full backlog coverage or historical completeness.
