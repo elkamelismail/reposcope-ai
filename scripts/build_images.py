@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 import shutil
 import subprocess
@@ -18,6 +19,9 @@ def build_files(root):
              "transformation/dbt/dbt_project.yml", "transformation/dbt/profiles.yml"]
     files = [root / name for name in fixed]
     files.extend(sorted((root / "collect").glob("*.py")))
+    files.extend(sorted((root / "agent").glob("*.py")))
+    files.append(root / "agent/requirements.txt")
+    files.extend(sorted((root / "app").glob("*.py")))
     for folder in ("macros", "models", "snapshots", "tests"):
         base = root / "transformation/dbt" / folder
         files.extend(sorted(path for path in base.rglob("*") if path.suffix in (".sql", ".yml", ".yaml") and path.is_file()))
@@ -28,6 +32,7 @@ def build_files(root):
 
 
 def main():
+    targets = ("analyst",) if "--analyst-only" in sys.argv else ("ingestion", "transformation", "analyst")
     settings = yaml.safe_load((ROOT / "config/settings.yaml").read_text(encoding="utf-8"))
     gcp, runtime = settings["gcp"], settings["orchestration"]
     project, region = gcp["project_id"], gcp["region"]
@@ -46,6 +51,11 @@ def main():
             target = context / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
+        if targets == ("analyst",):
+            build_config = yaml.safe_load((context / "cloudbuild.yaml").read_text())
+            build_config["steps"] = [step for step in build_config["steps"] if step["args"][2] in targets]
+            build_config["images"] = [ref for ref in build_config["images"] if "/analyst:" in ref]
+            (context / "cloudbuild.yaml").write_text(yaml.safe_dump(build_config), encoding="utf-8")
         tag = digest.hexdigest()[:16]
         print(f"Submitting {len(sources)} allowlisted source files; image tag: {tag}", flush=True)
         command = [gcloud, "builds", "submit", str(context), "--quiet", "--project=" + project,
@@ -57,8 +67,9 @@ def main():
         result = subprocess.run(command)
         if result.returncode:
             return result.returncode
-    images = {}
-    for entity in ("ingestion", "transformation"):
+    images_path = ROOT / "config/images.yaml"
+    images = yaml.safe_load(images_path.read_text()) if images_path.exists() else {}
+    for entity in targets:
         reference = f"{base}/{entity}:{tag}"
         value = subprocess.check_output([gcloud, "artifacts", "docker", "images", "describe", reference,
                                        "--project=" + project, "--format=value(image_summary.digest)"], text=True).strip()

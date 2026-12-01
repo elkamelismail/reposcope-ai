@@ -39,3 +39,9 @@ airflow:
   dag_id: reposcope_pipeline
   image_version: composer-3-airflow-2.11.1-build.27
   environment_size: ENVIRONMENT_SIZE_SMALL
+
+agent:
+  model: gemini-3.5-flash-lite
+  location: global
+  service_account_id: reposcope-analyst
+  service_name: reposcope-analyst
