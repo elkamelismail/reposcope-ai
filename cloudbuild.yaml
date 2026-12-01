@@ -1,0 +1,11 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, --target, ingestion, -t, '${_IMAGE_BASE}/ingestion:${_IMAGE_TAG}', .]
+  - name: gcr.io/cloud-builders/docker
+    args: [build, --target, transformation, -t, '${_IMAGE_BASE}/transformation:${_IMAGE_TAG}', .]
+images:
+  - '${_IMAGE_BASE}/ingestion:${_IMAGE_TAG}'
+  - '${_IMAGE_BASE}/transformation:${_IMAGE_TAG}'
+options:
+  logging: GCS_ONLY
+timeout: 1200s

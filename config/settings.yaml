@@ -20,3 +20,19 @@ transformation:
     marts: reposcope_marts
     snapshots: reposcope_snapshots
     analytics: reposcope_analytics
+
+orchestration:
+  enabled: true
+  artifact_repository: reposcope
+  build_bucket: reposcope-ai-516413-build
+  build_service_account_id: reposcope-build
+  ingestion_job: reposcope-ingestion
+  transformation_job: reposcope-transformation
+  workflow_name: reposcope-pipeline
+  workflow_service_account_id: reposcope-workflow
+  scheduler_service_account_id: reposcope-scheduler
+  schedule_name: reposcope-daily
+  schedule: "0 8 * * *"
+  time_zone: Europe/Paris
+  schedule_paused: false
+  lookback_days: 30

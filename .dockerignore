@@ -1,0 +1,16 @@
+.git
+.venv
+venv
+data
+.env
+.env.*
+*.tfstate*
+*.tfvars*
+*.tfplan
+*.pem
+*.key
+**/__pycache__
+**/target
+**/logs
+**/dbt_packages
+terraform/.terraform

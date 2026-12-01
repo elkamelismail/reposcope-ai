@@ -59,8 +59,8 @@ HTTP 403/429 with retry/reset guidance rather than retrying before the limit res
 GitHub API -> Python ingestion -> Cloud Storage -> BigQuery raw -> dbt curated,
 SCD2 snapshots and star schema -> read-only agent tools -> chat interface.
 Terraform will provision cloud infrastructure; orchestration will run ingestion before dbt.
-The landing and transformation datasets are deployed, and dbt runs locally against
-BigQuery. Cloud execution, scheduling, and AI are future milestones.
+The pipeline is deployed to Cloud Run and scheduled through Workflows. Local execution
+remains available. The AI analyst and chat interface are future milestones.
 
 ## API references
 
@@ -151,7 +151,7 @@ python -m collect.cloud_load data/raw/20261201T132952Z_4ab6888a
 
 The dry run validates and prepares rows locally without cloud requests. Actual loading
 uses ADC for your local account; the deployed ingestion service account is reserved for
-future Cloud Run execution. No key files are needed. Both the bucket and dataset must
+Cloud Run execution. No key files are needed. Both the bucket and dataset must
 match the configured region, and destination schemas must match before upload starts.
 
 Only successful, uncapped, validated runs are accepted. Original files are uploaded to
@@ -175,7 +175,7 @@ unchanged run to complete it. Downstream orchestration must wait for whole-comma
 Cloud Storage operations, stored data, and BigQuery queries may incur usage charges.
 
 Current limitations remain: no automatic checkpoints or full-backlog bootstrap,
-and no cloud scheduling yet. The local collector still runs separately from loading.
+and no AI interface yet. Local collection and loading remain separate commands; the cloud ingestion entry point runs both.
 
 ### Verified cloud load
 
@@ -202,7 +202,7 @@ The Python runner reads project, region, raw table names, and output dataset nam
 from config/settings.yaml, then invokes dbt through its Python API. profiles.yml has
 only environment references and uses ADC. No credentials are stored in the repository.
 Local dbt uses your ADC identity; the transformation service account is prepared for
-future Cloud Run execution and has raw read access, transformation dataset write access,
+Cloud Run execution and has raw read access, transformation dataset write access,
 and BigQuery job execution permissions. The dbt profile limits each query to 1 GB billed;
 this is a per-query guard, not a budget or cap on total project spending.
 
@@ -253,3 +253,103 @@ including the unknown sentinel, and issues_snapshot contained 1,127 active versi
 A second snapshot execution against unchanged input created no additional versions.
 observed_issue_changes was empty, as expected before observing a tracked transition.
 The 12 Python tests and pip dependency checks passed; Terraform reported no drift.
+
+## Cloud execution and daily orchestration
+
+The full runtime is defined in Terraform. Cloud Scheduler invokes Workflows; the
+workflow waits for the ingestion Cloud Run job to finish successfully before starting
+the transformation job. The latter runs source freshness before dbt build. Any job
+failure stops the workflow. Jobs run one task with no automatic task retries and a
+15-minute timeout. Workflow connector waits are limited to 20 minutes per job.
+
+```mermaid
+flowchart LR
+    S[Cloud Scheduler: 08:00 Europe/Paris] --> W[Cloud Workflows]
+    W --> I[Cloud Run: collect, validate, upload and merge]
+    G[GitHub API] --> I
+    I --> B[Cloud Storage raw and NDJSON]
+    B --> R[BigQuery raw tables]
+    I -->|success| D[Cloud Run: source freshness and dbt build]
+    R --> D
+    D --> M[Curated, dimensions, fact, snapshot and analytics]
+```
+
+config/settings.yaml contains the schedule, time zone, lookback, resource names,
+`enabled` deployment switch, and `schedule_paused` switch. The time zone handles Paris
+summer/winter time. Only enable the schedule after a successful manual workflow run.
+Do not launch overlapping manual runs: the shared dbt target and loader do not have a
+distributed concurrency lock. Scheduler invokes the workflow asynchronously; scheduler
+HTTP success alone is not proof that the pipeline succeeded. Check workflow status.
+
+### Build and deploy
+
+The two Docker targets use the ingestion and transformation service accounts at runtime.
+No user credentials or service-account key files are copied into images. Cloud Run obtains
+short-lived credentials through its attached service identity. The build account can write
+to the image repository and the separate private build-source/log bucket; it has no raw
+warehouse write role. Workflow can invoke the two jobs and read Cloud Run execution state;
+the scheduler identity can invoke workflows in this project.
+
+On an initial checkout, set orchestration.enabled=false before the first Terraform apply
+so the Artifact Registry repository and build resources can exist before images are built.
+This switch is for bootstrap; setting it false on an existing deployment plans removal of
+the runtime resources, so review that change carefully.
+
+```bash
+# After creating the build resources with Terraform:
+python scripts/build_images.py
+# Then set orchestration.enabled=true, keeping schedule_paused=true during verification.
+cd terraform
+terraform plan -out=runtime.tfplan
+terraform apply runtime.tfplan
+```
+
+The builder copies an explicit source allowlist into a temporary directory, submits that
+small context to Cloud Build in Paris, and records the two registry digests in
+config/images.yaml. Image references are deployment metadata, not secrets, and belong
+in Git. Terraform deploys those immutable digests. Source/data/state/credentials outside
+the allowlist are never submitted. Rebuild images after changing source or baked-in config.
+
+Build source archives and logs are stored in the separate private build bucket with a
+7-day lifecycle cleanup rule (bucket soft-delete retention can retain deleted objects
+longer). Artifact Registry retains images until intentionally cleaned up. Cloud Build,
+Cloud Run jobs, Scheduler, Workflows, logs, storage and BigQuery may incur usage charges;
+there is no always-running Composer environment. No project spending cap is configured.
+
+### Run and inspect
+
+```bash
+gcloud workflows run reposcope-pipeline --location=europe-west9 --project=reposcope-ai-516413
+gcloud workflows executions list reposcope-pipeline --location=europe-west9 --project=reposcope-ai-516413
+gcloud run jobs executions list --job=reposcope-ingestion --region=europe-west9 --project=reposcope-ai-516413
+gcloud run jobs executions list --job=reposcope-transformation --region=europe-west9 --project=reposcope-ai-516413
+```
+
+Change schedule_paused in shared config and use Terraform to pause/resume recurring runs.
+The deployed collector currently uses the public GitHub API without a token. If its shared
+network address hits API limits, the job fails rather than retrying before the reset;
+a future GitHub token must be supplied through Secret Manager, never baked into the image.
+
+Cloud ingestion uses an ephemeral working directory, then uploads a complete validated
+run and loads it before exiting. New executions have distinct run IDs; they preserve
+new observations even if source records did not change. Checkpoint-based incremental
+extraction is still future work. A partially failed cloud load may leave raw observations;
+downstream dbt runs only after a fully successful ingestion. Raw promotion is not yet a
+cross-table transaction, so an operator must investigate failures before manual rebuilds.
+
+### Verified cloud workflow
+
+On 2026-12-01, Cloud Build produced the two images from 44 allowlisted files
+(about 50 KiB of submitted source). Workflow execution
+`0fce4303-9cb9-40cd-8c87-008fbf67c441` completed successfully in approximately 182 seconds.
+Both Cloud Run jobs exited successfully under their dedicated service accounts.
+Transformation passed 3 freshness checks and all 116 dbt nodes (16 models, 1 snapshot,
+99 tests), with no failures or skipped nodes. The daily scheduler is enabled for
+08:00 Europe/Paris. Python orchestration and collector tests also pass (15 tests).
+
+Post-run checks confirmed two collection runs, 1,128 distinct observed issue IDs,
+1,128 fact rows and exactly one active snapshot version per issue. The snapshot exposed
+5 real tracked transitions across runs. Each run contained 1,127 issue observations;
+the union grew by one because the recent-update collection window changes over time.
+Scheduler state was ENABLED with cron `0 8 * * *` and time zone Europe/Paris.
+Terraform reported no remaining infrastructure changes after enabling the schedule.

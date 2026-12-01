@@ -1,0 +1,23 @@
+main:
+  steps:
+    - collect_and_load:
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: ${ingestion_job}
+          body: {}
+          connector_params:
+            timeout: 1200
+        result: ingestion
+    - transform:
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: ${transformation_job}
+          body: {}
+          connector_params:
+            timeout: 1200
+        result: transformation
+    - finish:
+        return:
+          status: success
+          ingestion_operation: $${ingestion.name}
+          transformation_operation: $${transformation.name}

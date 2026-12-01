@@ -4,6 +4,12 @@ resource "google_project_service" "required" {
     "storage.googleapis.com",
     "bigquery.googleapis.com",
     "iam.googleapis.com",
+    "run.googleapis.com",
+    "artifactregistry.googleapis.com",
+    "cloudbuild.googleapis.com",
+    "workflows.googleapis.com",
+    "workflowexecutions.googleapis.com",
+    "cloudscheduler.googleapis.com",
   ])
   project            = local.gcp.project_id
   service            = each.value
