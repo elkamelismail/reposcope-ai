@@ -350,6 +350,15 @@ refresh at 15:45:16 UTC. These counts describe the collected sample.
 
 ![BigQuery query and observed issue status results for all three repositories](docs/screenshots/warehouse-results.png)
 
+### SCD2 snapshot history
+
+The same issue has two observed versions: open, then closed. The earlier version's
+end time matches the new version's start time at 14:35:12 UTC on 1 December 2026.
+The current version has a null dbt_valid_to. These timestamps mark when the pipeline
+observed each version, rather than GitHub's exact change time.
+
+![BigQuery SCD2 history showing open and closed versions of the same issue](docs/screenshots/snapshot-history.png)
+
 ### AI analyst
 
 The chat compares median closure times and includes sample sizes, the source view and
@@ -366,7 +375,6 @@ Save any additional real captures in docs/screenshots/:
 
 | Filename | Where to open | What to capture |
 | --- | --- | --- |
-| snapshot-history.png | BigQuery > reposcope_snapshots > issues_snapshot; use the SQL below | Query text and at least two rows for the same issue_id, with state/title/milestone and dbt_valid_from/dbt_valid_to visible |
 | landing-files.png | Cloud Storage > reposcope-ai-516413-landing > runs > a successful run | Bucket/run path and the raw/ and load/ folders; a second capture inside load/ can show the NDJSON files |
 | registry-images.png | Artifact Registry > europe-west9 > reposcope | The ingestion, transformation and analyst image names; open an image's versions for an extra digest capture if needed |
 
