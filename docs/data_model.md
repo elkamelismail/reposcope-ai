@@ -28,6 +28,7 @@ be promoted to the warehouse. Empty issue or milestone lists are valid.
 - dim_milestone: milestone attributes; include a no-milestone member.
 - fct_issues: one row per issue, latest observed state and closure metrics.
 - issues_snapshot: SCD2 for observed state, title, and milestone changes.
+
 A daily repository-backlog fact is deferred: total issue backlog remains unavailable
 until a full issue bootstrap or accurate equivalent is added.
 
