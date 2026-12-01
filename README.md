@@ -83,3 +83,20 @@ milestone relationships, raw/filtered consistency, and manifest counts. Missing 
 are warnings because source accounts may be unavailable; missing milestones are optional.
 Page-capped runs are flagged as partial even when their collected records pass validation.
 Passing validates collected records, not full backlog coverage or historical completeness.
+
+## GCP deployment configuration
+
+`config/settings.yaml` defines project `reposcope-ai-516413` and Paris (`europe-west9`)
+for regional resources and BigQuery datasets. Future Terraform and application code
+will read this shared configuration; local collection does not yet use GCP.
+
+Use explicit project arguments in gcloud commands because your CLI default may refer
+to another project. Terraform will also receive its project from configuration.
+
+Read-only checks on 2026-12-01 confirmed an active project, enabled billing, a working
+CLI login and Application Default Credentials, and enabled BigQuery and Cloud Storage
+APIs. Google Cloud SDK 593.0.0 and Terraform 1.17.1 were installed. This confirms billing
+is linked; it does not report current spend, remaining credits, or budget alerts.
+No cloud resources were created by these checks. Cloud Run, Artifact Registry,
+Workflows, Scheduler, Secret Manager, and IAM APIs will be handled in the Terraform
+setup when needed.

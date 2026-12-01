@@ -1,0 +1,4 @@
+gcp:
+  project_id: reposcope-ai-516413
+  region: europe-west9
+  bigquery_location: europe-west9
