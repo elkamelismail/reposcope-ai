@@ -1,0 +1,8 @@
+[
+  {"name": "run_id", "type": "STRING", "mode": "REQUIRED", "description": "Stable local run folder ID; part of observation identity."},
+  {"name": "repository", "type": "STRING", "mode": "REQUIRED", "description": "GitHub owner/name."},
+  {"name": "entity_id", "type": "INTEGER", "mode": "REQUIRED", "description": "GitHub numeric entity ID."},
+  {"name": "collected_at", "type": "TIMESTAMP", "mode": "REQUIRED", "description": "Run start in UTC; partition field."},
+  {"name": "source_updated_at", "type": "TIMESTAMP", "mode": "NULLABLE", "description": "Source updated_at when available."},
+  {"name": "payload", "type": "JSON", "mode": "REQUIRED", "description": "Original GitHub entity; no pull requests in the issues table."}
+]

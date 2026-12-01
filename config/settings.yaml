@@ -2,3 +2,12 @@ gcp:
   project_id: reposcope-ai-516413
   region: europe-west9
   bigquery_location: europe-west9
+
+landing:
+  bucket_name: reposcope-ai-516413-landing
+  dataset_id: reposcope_raw
+  ingestion_service_account_id: reposcope-ingestion
+  tables:
+    repositories: repositories
+    issues: issues
+    milestones: milestones

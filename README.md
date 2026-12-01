@@ -100,3 +100,41 @@ is linked; it does not report current spend, remaining credits, or budget alerts
 No cloud resources were created by these checks. Cloud Run, Artifact Registry,
 Workflows, Scheduler, Secret Manager, and IAM APIs will be handled in the Terraform
 setup when needed.
+
+## Terraform: landing infrastructure
+
+Terraform now reads config/settings.yaml to provision a private Paris bucket, a Paris
+BigQuery raw dataset, three partitioned tables, and an ingestion service account with
+bucket-scoped object access, dataset-scoped editing, and project-level BigQuery job
+execution. It also manages the four required APIs. No service-account keys are created.
+Existing enabled APIs are retained on destroy. Provider authentication uses local ADC.
+
+From Bash:
+
+```bash
+cd terraform
+terraform init
+terraform fmt -check -recursive
+terraform validate
+terraform plan -out=landing.tfplan
+# Review the plan before applying:
+terraform apply landing.tfplan
+```
+
+This root targets the configured project regardless of your gcloud default project.
+The provider lock file belongs in Git. State, variable values, downloaded providers,
+and saved plans stay local and ignored. Keep local state until teardown; do not share
+it or run a second independent state against the same resources. Remote state and
+cloud execution will be added in later milestones.
+
+Tables retain raw entity payloads as JSON with collection metadata; see
+[the warehouse contract](docs/data_model.md). The collector is still local-only;
+cloud upload and idempotent warehouse loading are the next implementation milestone.
+
+Storage and BigQuery usage can incur charges. This milestone creates no always-running
+compute. It does not configure a billing budget or spending cap.
+
+For teardown, first set deletion_protection=false through a Terraform apply. Then
+remove or export data intentionally before terraform destroy: the bucket refuses
+removal while nonempty and the dataset refuses removal while tables remain. Never
+commit state or manually remove it to bypass deletion protections.
