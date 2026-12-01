@@ -1,0 +1,27 @@
+REPOSCOPE AI - DBT BUILD RESULTS
+==================================================================
+
+Generated from the saved dbt run_results.json and dbt.log.
+This is a plain-text report of recorded execution, not a terminal capture.
+
+Run completed (UTC): 2026-12-01T16:35:18.176649Z
+Invocation ID:       2f518f07-6c65-47b9-af60-2df22c8df4a8
+dbt version:         1.12.7
+Elapsed time:        12.71 seconds
+
+RECORDED RESULTS
+------------------------------------------------------------------
+Models:              16
+Snapshots:           1
+Data tests passed:   99
+Total result nodes:  116
+
+EXCERPT FROM THE ACTUAL DBT LOG
+------------------------------------------------------------------
+Finished running 1 snapshot, 8 table models, 99 data tests, 8 view models in 0 hours 0 minutes and 12.71 seconds (12.71s).
+Completed successfully
+Done. PASS=116 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=116
+State adapter: dbt State saved you 1m43s on 116 nodes in this job.
+
+Sources: transformation/dbt/target/run_results.json
+         transformation/dbt/logs/dbt.log

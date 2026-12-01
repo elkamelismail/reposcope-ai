@@ -331,6 +331,9 @@ already exist. The following captures will document actual execution and results
 | Optional | landing-files.png | Landing bucket run folder showing raw JSON and load NDJSON |
 | Optional | registry-images.png | Artifact Registry reposcope repository with all three images and visible digests |
 
+Open the [plain-text dbt build report](docs/screenshots/dbt-build.txt) for a readable
+screenshot of the saved run results. The report includes its run timestamp and actual log summary.
+
 For the AI screenshot, ask: **"Compare median closure times and include sample sizes."**
 Use final_verify_20261201 or a newer successful Airflow run. Use the actual run/date/count
 shown in each capture. Crop to readable panels and hide personal email/payment details,
