@@ -6,7 +6,7 @@ RepoScope AI is a data engineering capstone. It collects public GitHub data, pre
 observations, builds a BigQuery warehouse with dbt, and lets an AI analyst answer questions
 using read-only queries and visible supporting results.
 
-[Objective](#objective) | [Architecture](#architecture) | [Results](#verified-results) | [Run](#run-the-project) | [Data model](#data-model-and-ai-behavior) | [Screenshots](#execution-screenshots) | [Costs](#limits-security-and-costs)
+[Objective](#objective) | [Architecture](#architecture) | [Results](#verified-results) | [Run](#run-the-project) | [Data model](#data-model-and-ai-behavior) | [Screenshots](#execution-screenshots)
 
 ## Objective
 
@@ -364,11 +364,11 @@ for comparison.
 
 Save any additional real captures in docs/screenshots/:
 
-| Filename | What to capture |
-| --- | --- |
-| snapshot-history.png | Two real versions of one issue with dbt_valid_from/dbt_valid_to |
-| landing-files.png | Landing bucket run folder showing raw JSON and load NDJSON |
-| registry-images.png | Artifact Registry reposcope repository with the three image digests |
+| Filename | Where to open | What to capture |
+| --- | --- | --- |
+| snapshot-history.png | BigQuery > reposcope_snapshots > issues_snapshot; use the SQL below | Query text and at least two rows for the same issue_id, with state/title/milestone and dbt_valid_from/dbt_valid_to visible |
+| landing-files.png | Cloud Storage > reposcope-ai-516413-landing > runs > a successful run | Bucket/run path and the raw/ and load/ folders; a second capture inside load/ can show the NDJSON files |
+| registry-images.png | Artifact Registry > europe-west9 > reposcope | The ingestion, transformation and analyst image names; open an image's versions for an extra digest capture if needed |
 
 Use the actual run/date/count shown in the capture. Hide personal email/payment details,
 tokens, keys and unrelated browser tabs. Project and resource names may remain visible.
@@ -434,41 +434,3 @@ reposcope-ai/
 Local data/, .venv/, Terraform state/plans/providers and dbt target/logs are operational
 artifacts ignored by Git. Preserve useful raw history and keep state while its resources
 exist. The source-check workflow lives in .github/workflows/checks.yml.
-
-## Limits, security and costs
-
-- Collection uses issue updated_at within the lookback. It cannot establish the complete
-  backlog or historical event counts. GitHub's repository open_issues_count includes PRs.
-- Snapshot validity describes observation time, not GitHub's exact change time. History
-  starts with our first observation and can miss intermediate changes, deleted issues
-  and changes only to comments.
-- Closure time uses creation to latest closure. Closing an issue does not prove a fix.
-  Weekly views describe sampled creation/latest closure dates; stale-issue results may be
-  empty or incomplete because extraction only collects recently updated issues.
-- Extraction checkpoints, a distributed loader lock, atomic cross-table promotion,
-  a full issue bootstrap and autonomous billing shutdown are not implemented.
-- Raw data, credentials, .env files, private keys, local environments, Terraform state/plans
-  and generated dbt artifacts stay outside Git and builds. Authentication is keyless.
-- Query guards limit billed bytes to 100 MB per loader/tool query and 1 GB per dbt query.
-  These are per-query guards, not a project spending cap. No billing budget is configured.
-- **Composer is billed while idle.** Vertex, Cloud Build, Artifact Registry, Cloud Run,
-  BigQuery, storage and logs also have usage costs. Build source/log files have a seven-day
-  cleanup lifecycle, subject to bucket soft-delete retention; images remain until removed.
-
-<details>
-<summary>Remove unused cloud resources</summary>
-
-To stop Composer after the demonstration, set airflow.enabled=false, review the Terraform
-plan and apply it. This removes the environment, DAG/config objects and job invocation
-bindings, retaining Cloud Run jobs, landing data and the warehouse. Airflow run history
-is lost. Check retained managed bucket data/snapshots for residual storage costs.
-
-orchestration.enabled controls the two pipeline jobs; agent.enabled controls the chat
-service and manual smoke job. Disabling runtimes can leave identities, build/storage
-resources and datasets. Always review the actual plan.
-
-For full teardown, intentionally export/remove data, disable raw-table deletion protection
-through a reviewed Terraform apply, then review terraform destroy. The landing bucket
-refuses deletion while nonempty. Keep Terraform state until resource teardown completes.
-
-</details>
