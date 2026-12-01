@@ -1,0 +1,7 @@
+questions:
+  - question: "Show the latest observed open and closed issue counts for all three repositories."
+    expected_tool: get_repository_status
+  - question: "Compare median closure times and closed issue sample sizes."
+    expected_tool: get_resolution_metrics
+  - question: "Show the latest changes actually recorded by our SCD2 snapshots."
+    expected_tool: get_observed_changes

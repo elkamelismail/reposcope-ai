@@ -1,2 +1,3 @@
-ingestion: europe-west9-docker.pkg.dev/reposcope-ai-516413/reposcope/ingestion@sha256:ce64296f9f8b58d6d4275d44742fa6db538d18ef873cf0910ee2e54f2b0cea53
-transformation: europe-west9-docker.pkg.dev/reposcope-ai-516413/reposcope/transformation@sha256:78fca5ac24b98bba0f9d195d32cf442bd775202ed18da3f6615d09f678e0ca9d
+ingestion: europe-west9-docker.pkg.dev/reposcope-ai-516413/reposcope/ingestion@sha256:f10f2851faff78cc599ba87236684ad4f1d1b35e3e170dd6e478811abe6d6f55
+transformation: europe-west9-docker.pkg.dev/reposcope-ai-516413/reposcope/transformation@sha256:37aceb4b78c0d81647a8f86367faaf9b7f8f050dd8e6e90b70fd1828f1a94935
+analyst: europe-west9-docker.pkg.dev/reposcope-ai-516413/reposcope/analyst@sha256:40b8a7ac0b7f304584de5ad20ff74b1a7c65ba60f62fdc4e07d40e74f6e2b7bd

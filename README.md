@@ -1,7 +1,7 @@
 # RepoScope AI
 
 An end-to-end GitHub analytics pipeline with Apache Airflow orchestration, dbt models,
-and a planned conversational AI analyst.
+and a conversational AI analyst.
 
 ## Sources and scope
 
@@ -35,7 +35,7 @@ flowchart TD
 Terraform provisions cloud infrastructure in project reposcope-ai-516413, with regional
 resources in Paris (europe-west9). dbt manages model tables, views and snapshots within
 Terraform-provisioned datasets. Configuration and names come from config/settings.yaml;
-config/repositories.yaml defines the source repositories. The AI layer is not implemented.
+config/repositories.yaml defines the source repositories. The AI layer uses Vertex AI with five bounded read-only tools; inference uses the approved global endpoint.
 
 ## Repository layout
 
@@ -233,3 +233,25 @@ On 2026-12-01, migration_verify_20261201 completed successfully in Composer. Bot
 tasks succeeded in order, and no import errors were reported. The previous Workflows
 and Cloud Scheduler runtime was retired after verification. Airflow owns the daily
 08:00 Europe/Paris schedule. See docs/airflow.md for the task timestamps and operations.
+
+## Pipeline schema
+
+![RepoScope AI pipeline](docs/pipeline.svg)
+
+Editable diagram source: [pipeline.mmd](docs/pipeline.mmd).
+
+## AI analyst and final demonstration
+
+```bash
+python -m pip install -r agent/requirements.txt
+python -m streamlit run app/main.py
+python scripts/evaluate_agent.py
+```
+
+See [the demo guide](docs/demo.md) for private hosted access, grounded question examples,
+verification commands, known limitations and the instructor submission checklist.
+Vertex model inference is global; warehouse, storage and cloud runtimes stay in Paris.
+Model calls are billed separately. The UI shows supporting rows, source refresh dates and
+query job identifiers. No API keys or service-account key files are required.
+
+Final observed validation results: [verification.md](docs/verification.md).

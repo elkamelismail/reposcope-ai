@@ -1,0 +1,16 @@
+flowchart LR
+  GitHub[GitHub REST API] --> Ingest[Cloud Run: collect and validate]
+  Airflow[Cloud Composer: Airflow at 08:00 Paris] -. task 1 .-> Ingest
+  Ingest --> GCS[Cloud Storage: raw JSON and NDJSON]
+  GCS --> Raw[BigQuery raw: staging load and idempotent MERGE]
+  Airflow -. task 2 after success .-> DBT[Cloud Run: freshness then dbt build]
+  Raw --> DBT --> Curated[Typed latest-state curated tables]
+  Curated --> Star[4 dimensions and issue fact]
+  Curated --> SCD[SCD2 observed history]
+  Star --> Views[5 analytical views]
+  SCD --> Views
+  Views --> Tools[Read-only parameterized query tools]
+  Vertex[Vertex AI] <--> Agent[Conversational analyst]
+  Tools <--> Agent
+  Agent <--> UI[Streamlit chat and supporting results]
+  Terraform[Terraform: infrastructure and IAM] -. provisions .-> Airflow
