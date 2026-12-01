@@ -1,0 +1,4 @@
+﻿repositories:
+  - pandas-dev/pandas
+  - pola-rs/polars
+  - dask/dask
